@@ -120,6 +120,23 @@
        style="display:block; text-align:center; margin-top:8px; padding:8px 10px; border-radius:8px; background:#1e293b; border:1px solid #475569; color:#f8fafc; font-size:12px; font-weight:600; text-decoration:none;">
       📐 View Dismantled Internal Layout
     </a>
+    <button style="width:100%; margin-top:8px; background:#7c2d12; border-color:#f97316;" onclick="openProductModal()">🖼 View Real Product Photo</button>
+  </div>
+
+  <!-- Real Product Photo Modal -->
+  <div id="productModal" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.88); z-index:55; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#0f172a; border:1px solid #334155; border-radius:14px; width:min(760px, 95vw); max-height:90vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,0.75);">
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; border-bottom:1px solid #1e293b; background:#111827;">
+        <strong style="color:#38bdf8; font-size:14px;">SURAKSHA Band V1 — Expected Final Product Design</strong>
+        <button onclick="document.getElementById('productModal').style.display='none'" style="background:#7f1d1d; border-color:#ef4444;">Close ✖</button>
+      </div>
+      <div style="padding:14px; overflow:auto; text-align:center; background:#020617;">
+        <img src="suraksha_real_product.jpg" alt="SURAKSHA Band V1 Real Product Design" style="max-width:100%; max-height:68vh; border-radius:10px; border:1px solid #334155;" />
+        <p style="margin:10px 0 0; font-size:12px; color:#cbd5e1; line-height:1.5;">
+          Screenless Rugged Pod &bull; <strong>4 Battery LEDs</strong> (25% Red + 50/75/100% Green) &bull; <strong>5-Slot Siren Speaker Grill</strong> &bull; <strong>Recessed SOS + Safety-Orange Guard</strong> &bull; <strong>2-Pin Magnetic Charge Port</strong> &bull; <strong>Washable Woven Nylon Strap</strong>
+        </p>
+      </div>
+    </div>
   </div>
 
   <!-- Code & Circuit JSON Modal -->
@@ -972,6 +989,10 @@
       renderer.render(scene, camera);
     }
     animate();
+
+    window.openProductModal = () => {
+      document.getElementById('productModal').style.display = 'flex';
+    };
 
     // Code & JSON Modal Logic
     let activeCodeTab = 'ino';
