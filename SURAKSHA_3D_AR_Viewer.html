@@ -131,11 +131,10 @@
           <button id="tabJsonBtn" onclick="switchCodeTab('json')">diagram.json (Circuit)</button>
         </div>
         <div style="display:flex; gap:8px;">
-          <button onclick="copyActiveCode()" id="copyBtn" style="background:#065f46; border-color:#10b981;">Copy Code</button>
           <button onclick="closeCodeModal()" style="background:#7f1d1d; border-color:#ef4444;">Close ✖</button>
         </div>
       </div>
-      <pre id="codeDisplay" style="margin:0; padding:16px; overflow:auto; flex:1; font-family:Consolas, Monaco, monospace; font-size:12px; line-height:1.5; color:#e2e8f0; background:#020617; white-space:pre;"></pre>
+      <pre id="codeDisplay" style="margin:0; padding:16px; overflow:auto; flex:1; font-family:Consolas, Monaco, monospace; font-size:12px; line-height:1.5; color:#e2e8f0; background:#020617; white-space:pre; user-select:none; -webkit-user-select:none; -ms-user-select:none;"></pre>
     </div>
   </div>
 
@@ -990,14 +989,18 @@
       const srcId = (tab === 'ino') ? 'inoSource' : 'jsonSource';
       document.getElementById('codeDisplay').textContent = document.getElementById(srcId).textContent.trim();
     };
-    window.copyActiveCode = () => {
-      const txt = document.getElementById('codeDisplay').textContent;
-      navigator.clipboard.writeText(txt).then(() => {
-        const b = document.getElementById('copyBtn');
-        b.innerText = 'Copied ✔';
-        setTimeout(() => b.innerText = 'Copy Code', 1500);
-      });
-    };
+
+    // Restrict copying, selecting, and right-clicking inside the code modal
+    const codeModalEl = document.getElementById('codeModal');
+    codeModalEl.addEventListener('copy', (e) => e.preventDefault());
+    codeModalEl.addEventListener('cut', (e) => e.preventDefault());
+    codeModalEl.addEventListener('contextmenu', (e) => e.preventDefault());
+    codeModalEl.addEventListener('selectstart', (e) => e.preventDefault());
+    window.addEventListener('keydown', (e) => {
+      if (codeModalEl.style.display === 'flex' && (e.ctrlKey || e.metaKey) && ['c', 'C', 'a', 'A', 'x', 'X'].includes(e.key)) {
+        e.preventDefault();
+      }
+    });
   </script>
 
   <script type="text/plain" id="inoSource">
