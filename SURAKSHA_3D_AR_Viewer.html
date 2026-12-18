@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SURAKSHA Band V1 — Industrial 3D CAD &amp; AR Viewer</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; overflow: hidden; background: #0c111d; color: #f8fafc; }
+    #canvas-container { width: 100vw; height: 100vh; display: block; }
+
+    .hud-panel {
+      position: absolute; top: 16px; left: 16px; width: 305px;
+      background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(12px);
+      border: 1px solid #334155; border-radius: 14px; padding: 16px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.55); z-index: 10;
+    }
+    .hud-panel h1 { margin: 0; font-size: 17px; color: #38bdf8; letter-spacing: 0.3px; }
+    .hud-panel p.sub { margin: 4px 0 14px; font-size: 11.5px; color: #94a3b8; }
+
+    .control-group { margin-bottom: 14px; }
+    .control-group label { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: #cbd5e1; margin-bottom: 6px; }
+    input[type="range"] { width: 100%; accent-color: #38bdf8; cursor: pointer; }
+
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    button {
+      background: #1e293b; color: #f8fafc; border: 1px solid #475569;
+      padding: 8px 10px; border-radius: 8px; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: all 0.2s;
+    }
+    button:hover { background: #334155; border-color: #38bdf8; }
+    button.primary { background: #0284c7; border-color: #0ea5e9; color: white; width: 100%; margin-top: 4px; }
+    button.primary:hover { background: #0369a1; }
+
+    .layer-toggles { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .toggle-item {
+      display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1;
+      background: rgba(30, 41, 59, 0.7); padding: 6px 8px; border-radius: 6px; cursor: pointer;
+    }
+    .toggle-item input { accent-color: #38bdf8; cursor: pointer; }
+
+    .inspector {
+      position: absolute; top: 16px; right: 16px; width: 280px;
+      background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(12px);
+      border: 1px solid #334155; border-radius: 14px; padding: 15px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.45); z-index: 10;
+    }
+    .inspector h2 { margin: 0 0 6px; font-size: 14px; color: #34d399; }
+    .inspector p { margin: 0; font-size: 12px; color: #cbd5e1; line-height: 1.5; }
+    .hint {
+      position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.85); border: 1px solid #334155;
+      padding: 6px 14px; border-radius: 20px; font-size: 11.5px; color: #94a3b8;
+      pointer-events: none;
+    }
+    .mobile-toggle { display: none; }
+
+    /* Mobile View Optimization (360 x 800 px) */
+    @media (max-width: 640px) {
+      .inspector {
+        top: 8px; left: 8px; right: 8px; width: auto; padding: 8px 12px; border-radius: 10px;
+      }
+      .inspector h2 { font-size: 12.5px; margin-bottom: 2px; }
+      .inspector p { font-size: 11px; line-height: 1.35; }
+      .hud-panel {
+        top: auto; bottom: 8px; left: 8px; right: 8px; width: auto;
+        max-height: 43vh; overflow-y: auto; padding: 12px; border-radius: 12px;
+      }
+      .hud-panel.collapsed { max-height: 48px; overflow: hidden; }
+      .hud-panel h1 { font-size: 14.5px; }
+      .hud-panel p.sub { font-size: 10.5px; margin-bottom: 8px; }
+      .mobile-toggle {
+        display: inline-block; float: right; padding: 3px 8px; font-size: 11px;
+        background: #0284c7; border-color: #38bdf8;
+      }
+      .hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="canvas-container"></div>
+
+  <div class="hud-panel" id="hudPanel">
+    <button class="mobile-toggle" onclick="document.getElementById('hudPanel').classList.toggle('collapsed')">▾ Panel</button>
+    <h1>SURAKSHA Band V1 — CAD / AR</h1>
+    <p class="sub">Industrial Rugged Pod • 4-LED Battery • 865MHz LoRa</p>
+
+    <div class="control-group">
+      <label>
+        <span>Disassemble / Explode View</span>
+        <span id="explodeVal">60%</span>
+      </label>
+      <input type="range" id="explodeSlider" min="0" max="100" value="60" />
+    </div>
+
+    <div class="btn-row">
+      <button onclick="setExplode(0)">Assemble (0%)</button>
+      <button onclick="setExplode(100)">Full Explode</button>
+    </div>
+
+    <div class="control-group">
+      <label><span>Toggle Structural Layers</span></label>
+      <div class="layer-toggles">
+        <label class="toggle-item"><input type="checkbox" checked onchange="toggleLayer('top', this.checked)"> 1. Top Shell (SOS, 4 LEDs, Grill)</label>
+        <label class="toggle-item"><input type="checkbox" checked onchange="toggleLayer('battery', this.checked)"> 2. 400mAh Li-Po + Kapton</label>
+        <label class="toggle-item"><input type="checkbox" checked onchange="toggleLayer('pcb', this.checked)"> 3. ENIG PCB (ESP32, IMU, LoRa)</label>
+        <label class="toggle-item"><input type="checkbox" checked onchange="toggleLayer('bottom', this.checked)"> 4. Bottom Base (MAX30102 Boss)</label>
+        <label class="toggle-item"><input type="checkbox" checked onchange="toggleLayer('strap', this.checked)"> 5. Nylon Strap (With PPG Window)</label>
+        <label class="toggle-item"><input type="checkbox" checked onchange="toggleLayer('charger', this.checked)"> 6. Magnetic Charger Clip (5V In)</label>
+      </div>
+    </div>
+
+    <a href="SURAKSHA_Live_System_Simulator.html" target="_blank" rel="noopener noreferrer"
+       style="display:block; text-align:center; margin-top:8px; padding:8px 10px; border-radius:8px; background:#065f46; border:1px solid #10b981; color:#ecfdf5; font-size:12px; font-weight:600; text-decoration:none;">
+      ▶ Open Live System Simulator
+    </a>
+    <button style="width:100%; margin-top:8px;" onclick="openCodeModal()">📄 View .INO Code &amp; diagram.json</button>
+    <a href="DISMANTLED_LAYOUT_VISUAL.html"
+       style="display:block; text-align:center; margin-top:8px; padding:8px 10px; border-radius:8px; background:#1e293b; border:1px solid #475569; color:#f8fafc; font-size:12px; font-weight:600; text-decoration:none;">
+      📐 View Dismantled Internal Layout
+    </a>
+  </div>
+
+  <!-- Code & Circuit JSON Modal -->
+  <div id="codeModal" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.86); z-index:50; align-items:center; justify-content:center; padding:24px;">
+    <div style="background:#0f172a; border:1px solid #334155; border-radius:12px; width:min(920px, 95vw); height:min(82vh, 720px); display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,0.7);">
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; border-bottom:1px solid #1e293b; background:#111827;">
+        <div style="display:flex; gap:8px;">
+          <button id="tabInoBtn" onclick="switchCodeTab('ino')" style="background:#0284c7; border-color:#38bdf8;">SURAKSHA_Wokwi_ESP32.ino</button>
+          <button id="tabJsonBtn" onclick="switchCodeTab('json')">diagram.json (Circuit)</button>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button onclick="copyActiveCode()" id="copyBtn" style="background:#065f46; border-color:#10b981;">Copy Code</button>
+          <button onclick="closeCodeModal()" style="background:#7f1d1d; border-color:#ef4444;">Close ✖</button>
+        </div>
+      </div>
+      <pre id="codeDisplay" style="margin:0; padding:16px; overflow:auto; flex:1; font-family:Consolas, Monaco, monospace; font-size:12px; line-height:1.5; color:#e2e8f0; background:#020617; white-space:pre;"></pre>
+    </div>
+  </div>
+
+  <div class="inspector">
+    <h2 id="partTitle">Click Any Component</h2>
+    <p id="partDesc">Drag to orbit, scroll to zoom, and click any internal or external component to inspect its exact engineering role. Use the slider to disassemble the pod.</p>
+  </div>
+
+  <div class="hint">Left-Drag: Rotate • Scroll: Zoom • Right-Drag: Pan • Click Part: Inspect</div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
+
+  <script>
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0c111d);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 1000);
+    if (window.innerWidth < 600) {
+      camera.position.set(9.2, 7.2, 10.8);
+    } else {
+      camera.position.set(6.8, 5.4, 7.8);
+    }
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+
+    // Studio Rim & Key Lighting with Soft Cast Shadows
+    scene.add(new THREE.AmbientLight(0xdbeafe, 0.50));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+    keyLight.position.set(6, 12, 8);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 2048;
+    keyLight.shadow.mapSize.height = 2048;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const cyanRim = new THREE.DirectionalLight(0x38bdf8, 0.65);
+    cyanRim.position.set(-9, 5, -7);
+    scene.add(cyanRim);
+
+    const warmFill = new THREE.DirectionalLight(0xfde68a, 0.35);
+    warmFill.position.set(6, -4, -6);
+    scene.add(warmFill);
+
+    // Procedural Studio Reflection Map (Makes metal shields, gold & glass look realistic)
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x1e293b);
+    const panel1 = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+    panel1.position.set(0, 8, 4); panel1.rotation.x = Math.PI / 2.5; envScene.add(panel1);
+    const panel2 = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide }));
+    panel2.position.set(-7, 3, -5); panel2.lookAt(0, 0, 0); envScene.add(panel2);
+    scene.environment = pmrem.fromScene(envScene).texture;
+    pmrem.dispose();
+
+    const grid = new THREE.GridHelper(18, 28, 0x1e293b, 0x111827);
+    grid.position.y = -2.4;
+    scene.add(grid);
+
+    const productRoot = new THREE.Group();
+    productRoot.name = "SURAKSHA_Band_V1";
+    scene.add(productRoot);
+
+    // Helper: Chamfered Rounded Rectangle Geometry (Industrial Shell)
+    function createRoundedExtrude(w, d, h, r, bevel = 0.08) {
+      const shape = new THREE.Shape();
+      const hw = w / 2 - bevel;
+      const hd = d / 2 - bevel;
+      const cr = Math.min(r, hw, hd);
+      shape.moveTo(-hw + cr, -hd);
+      shape.lineTo(hw - cr, -hd);
+      shape.quadraticCurveTo(hw, -hd, hw, -hd + cr);
+      shape.lineTo(hw, hd - cr);
+      shape.quadraticCurveTo(hw, hd, hw - cr, hd);
+      shape.lineTo(-hw + cr, hd);
+      shape.quadraticCurveTo(-hw, hd, -hw, hd - cr);
+      shape.lineTo(-hw, -hd + cr);
+      shape.quadraticCurveTo(-hw, -hd, -hw + cr, -hd);
+
+      const geom = new THREE.ExtrudeGeometry(shape, {
+        depth: Math.max(0.05, h - bevel * 2),
+        bevelEnabled: true,
+        bevelSegments: 4,
+        steps: 1,
+        bevelSize: bevel,
+        bevelThickness: bevel
+      });
+      geom.rotateX(Math.PI / 2);
+      geom.center();
+      return geom;
+    }
+
+    // Helper: True Hollow Shell Perimeter Walls (Shape with Inner Cutout Hole)
+    function makeRoundedRectPath(w, d, r) {
+      const p = new THREE.Path();
+      const hw = w / 2, hd = d / 2;
+      const cr = Math.min(r, hw, hd);
+      p.moveTo(-hw + cr, -hd);
+      p.lineTo(hw - cr, -hd);
+      p.quadraticCurveTo(hw, -hd, hw, -hd + cr);
+      p.lineTo(hw, hd - cr);
+      p.quadraticCurveTo(hw, hd, hw - cr, hd);
+      p.lineTo(-hw + cr, hd);
+      p.quadraticCurveTo(-hw, hd, -hw, hd - cr);
+      p.lineTo(-hw, -hd + cr);
+      p.quadraticCurveTo(-hw, -hd, -hw + cr, -hd);
+      return p;
+    }
+
+    function createHollowWall(w, d, h, r, wallThick) {
+      const outer = new THREE.Shape(makeRoundedRectPath(w, d, r).getPoints(32));
+      const inner = makeRoundedRectPath(w - wallThick * 2, d - wallThick * 2, Math.max(0.05, r - wallThick));
+      outer.holes.push(inner);
+      const geom = new THREE.ExtrudeGeometry(outer, {
+        depth: h,
+        bevelEnabled: false,
+        curveSegments: 16
+      });
+      geom.rotateX(Math.PI / 2);
+      geom.center();
+      return geom;
+    }
+
+    // Helper: Canvas Textures (SOS Label, PCB Silkscreen, Woven Nylon)
+    function makeSOSTexture() {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = '#991b1b'; ctx.lineWidth = 14; ctx.strokeRect(10, 10, 236, 236);
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 88px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('SOS', 128, 134);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makePCBTexture() {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 330;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0a2e25'; ctx.fillRect(0, 0, 512, 330);
+      // Gold ENIG traces
+      ctx.strokeStyle = '#d97706'; ctx.lineWidth = 3;
+      for (let i = 0; i < 12; i++) {
+        ctx.beginPath();
+        ctx.moveTo(90 + i * 24, 60);
+        ctx.lineTo(110 + i * 24, 150);
+        ctx.lineTo(140 + i * 20, 260);
+        ctx.stroke();
+      }
+      // Corner gold mounting rings
+      ctx.fillStyle = '#f59e0b';
+      for (const [x, y] of [[24,24],[488,24],[24,306],[488,306]]) {
+        ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI*2); ctx.fill();
+      }
+      // CNC Isolation slot graphic
+      ctx.fillStyle = '#05080f';
+      ctx.fillRect(355, 195, 110, 14);
+      // Silkscreen text
+      ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 20px monospace';
+      ctx.fillText('SURAKSHA BAND V1', 28, 305);
+      ctx.font = '14px monospace'; ctx.fillStyle = '#94a3b8';
+      ctx.fillText('YIP 9.0 | 865MHz LoRa', 270, 305);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeChipLabelTex(bg, fg, line1, line2) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 6; ctx.strokeRect(8, 8, 240, 240);
+      ctx.fillStyle = fg; ctx.font = 'bold 34px monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(line1, 128, 108);
+      if (line2) {
+        ctx.font = '22px monospace';
+        ctx.fillText(line2, 128, 154);
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeBatteryLabelTex() {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#cbd5e1'; ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 10; ctx.strokeRect(6, 6, 244, 244);
+      ctx.fillStyle = '#1e293b'; ctx.font = 'bold 26px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Li-Po 402530', 128, 88);
+      ctx.font = 'bold 30px sans-serif';
+      ctx.fillText('3.7V  400mAh', 128, 134);
+      ctx.font = '20px monospace'; ctx.fillStyle = '#475569';
+      ctx.fillText('1.48Wh  +  PCM', 128, 178);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeNylonTexture() {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#253042'; ctx.fillRect(0, 0, 128, 128);
+      ctx.fillStyle = '#334155';
+      for (let y = 0; y < 128; y += 8) {
+        for (let x = 0; x < 128; x += 8) {
+          if ((x + y) % 16 === 0) ctx.fillRect(x, y, 6, 4);
+        }
+      }
+      // Subtle safety-orange side stitching
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(0, 6, 128, 3);
+      ctx.fillRect(0, 119, 128, 3);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(6, 1);
+      return tex;
+    }
+
+    function makeGrainBumpTex() {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      const img = ctx.createImageData(128, 128);
+      for (let i = 0; i < img.data.length; i += 4) {
+        const v = 110 + Math.floor(Math.random() * 45);
+        img.data[i] = v; img.data[i+1] = v; img.data[i+2] = v; img.data[i+3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(6, 6);
+      return t;
+    }
+
+    // Materials (Industrial Safety Color Palette + Micro-Grain Texture)
+    const matCharcoal = new THREE.MeshStandardMaterial({ color: 0x333c4d, roughness: 0.58, metalness: 0.18, bumpMap: makeGrainBumpTex(), bumpScale: 0.015 });
+    const matOrange   = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45, metalness: 0.15 });
+    const matDarkTrim = new THREE.MeshStandardMaterial({ color: 0x161b24, roughness: 0.65, metalness: 0.15 });
+    const matPCB      = new THREE.MeshStandardMaterial({ map: makePCBTexture(), roughness: 0.38, metalness: 0.35 });
+    const matGold     = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.22, metalness: 0.88 });
+    const matSilver   = new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.28, metalness: 0.82 });
+    const matCopper   = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.25, metalness: 0.88 });
+    const matRedBtn   = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.42, metalness: 0.05 });
+    const matSOSLabel = new THREE.MeshStandardMaterial({ map: makeSOSTexture(), roughness: 0.42, metalness: 0.05 });
+    const matKapton   = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.2,  transparent: true, opacity: 0.72 });
+    const matGlass    = new THREE.MeshStandardMaterial({ color: 0x6ee7b7, roughness: 0.08, transparent: true, opacity: 0.5 });
+    const matNylon    = new THREE.MeshStandardMaterial({ map: makeNylonTexture(), roughness: 0.88, metalness: 0.05 });
+
+    const clickableMeshes = [];
+    function tagPart(mesh, title, desc) {
+      mesh.userData = { title, desc };
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      clickableMeshes.push(mesh);
+      return mesh;
+    }
+
+    // =========================================================================
+    // 1. TOP SHELL GROUP (True Hollow Chamfered 44x30mm Rugged Shell)
+    // =========================================================================
+    const topGroup = new THREE.Group();
+    const topRoof = tagPart(
+      new THREE.Mesh(createRoundedExtrude(4.32, 2.92, 0.16, 0.45, 0.05), matCharcoal),
+      "Top Protective Shell (Hollow ABS/TPU)",
+      "Chamfered splashproof & dust-sealed hollow shell (44 x 30 mm) with internal cavity for the Li-Po battery."
+    );
+    topRoof.position.y = 0.20;
+    topGroup.add(topRoof);
+
+    const topWallSkirt = tagPart(
+      new THREE.Mesh(createHollowWall(4.32, 2.92, 0.42, 0.45, 0.22), matCharcoal),
+      "Top Shell Perimeter Wall",
+      "Hollow side-wall skirt that mates flush onto the bottom baseplate to seal the pod."
+    );
+    topWallSkirt.position.y = -0.02;
+    topGroup.add(topWallSkirt);
+
+    // Raised Safety-Orange Protective Bezel around SOS
+    const sosBezel = tagPart(
+      new THREE.Mesh(createRoundedExtrude(1.45, 1.35, 0.14, 0.2, 0.03), matOrange),
+      "Recessed SOS Guard Bezel (High-Vis Orange)",
+      "High-visibility safety-orange guard ring around the SOS button to prevent accidental presses."
+    );
+    sosBezel.position.set(0, 0.27, 0.08);
+    topGroup.add(sosBezel);
+
+    // Red Tactile SOS Button + Crisp Centered 'SOS' Label Plane
+    const sosBtn = tagPart(
+      new THREE.Mesh(createRoundedExtrude(1.12, 1.02, 0.16, 0.15, 0.02), matRedBtn),
+      "Recessed Red SOS Button (GPIO 13)",
+      "Tactile emergency button with 5-second accidental-press cancel window. Triggers 112, Family & HQ dispatch."
+    );
+    sosBtn.position.set(0, 0.29, 0.08);
+    topGroup.add(sosBtn);
+
+    const sosLabelPlane = tagPart(
+      new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.85), matSOSLabel),
+      "Recessed Red SOS Button (GPIO 13)",
+      "Tactile emergency button with 5-second accidental-press cancel window. Triggers 112, Family & HQ dispatch."
+    );
+    sosLabelPlane.rotation.x = -Math.PI / 2;
+    sosLabelPlane.position.set(0, 0.375, 0.08);
+    topGroup.add(sosLabelPlane);
+
+    // 4 Rugged Battery LED Bulbs (25%, 50%, 75%, 100%)
+    const ledColors = [0xef4444, 0x22c55e, 0x22c55e, 0x22c55e];
+    const ledNames  = ["25% Battery LED (GPIO 25)", "50% Battery LED (GPIO 26)", "75% Battery LED (GPIO 27)", "100% Battery LED (GPIO 14)"];
+    for (let i = 0; i < 4; i++) {
+      const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.08, 20), matDarkTrim);
+      bezel.position.set(-0.9 + i * 0.6, 0.27, -0.95);
+      topGroup.add(bezel);
+
+      const ledMat = new THREE.MeshStandardMaterial({ color: ledColors[i], emissive: ledColors[i], emissiveIntensity: 1.1 });
+      const led = tagPart(
+        new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 12), ledMat),
+        ledNames[i],
+        "Shatterproof epoxy-sealed LED dot (each dot = 25% charge). Replaces fragile glass OLED screens."
+      );
+      led.position.set(-0.9 + i * 0.6, 0.30, -0.95);
+      topGroup.add(led);
+    }
+
+    // 5 Speaker Grill Slots on lower front edge
+    for (let i = -2; i <= 2; i++) {
+      const slot = tagPart(
+        new THREE.Mesh(createRoundedExtrude(0.11, 0.42, 0.06, 0.04, 0.01), matDarkTrim),
+        "Siren Speaker Grill",
+        "Acoustic vents for the 2600-3600 Hz high-noise emergency speaker (GPIO 4)."
+      );
+      slot.position.set(i * 0.26, 0.27, 1.05);
+      topGroup.add(slot);
+    }
+
+    // 2-Pin Magnetic Charging Dock on side wall
+    const dockPlate = new THREE.Mesh(createRoundedExtrude(0.12, 0.95, 0.32, 0.08, 0.02), matDarkTrim);
+    dockPlate.position.set(2.19, 0.0, 0);
+    topGroup.add(dockPlate);
+    for (let zOff of [-0.26, 0.26]) {
+      const pin = tagPart(
+        new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.14, 16), matGold),
+        "2-Pin Magnetic Charging Port",
+        "Gold-plated pogo contacts for sealed off-wrist charging (200 mA protected rate)."
+      );
+      pin.rotation.z = Math.PI / 2;
+      pin.position.set(2.22, 0, zOff);
+      topGroup.add(pin);
+    }
+    productRoot.add(topGroup);
+
+    // =========================================================================
+    // 2. BATTERY LAYER (Realistic 400mAh Li-Po + PCM Board + Wire Leads)
+    // =========================================================================
+    const batteryGroup = new THREE.Group();
+    const matBattery = new THREE.MeshStandardMaterial({ map: makeBatteryLabelTex(), roughness: 0.25, metalness: 0.8 });
+    const lipo = tagPart(
+      new THREE.Mesh(createRoundedExtrude(2.75, 2.05, 0.36, 0.14, 0.05), matBattery),
+      "3.7V 400mAh Li-Po Pouch Cell",
+      "Aluminum-laminate pouch cell (7.5g) with integrated PCM protection. Delivers 12-15 hours runtime."
+    );
+    batteryGroup.add(lipo);
+
+    // Green PCM Protection Strip + Red/Black Wires + White JST Plug
+    const pcmStrip = tagPart(
+      new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.1, 0.22), new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.4 })),
+      "Battery Protection Module (PCM)",
+      "DW01A overcharge, over-discharge (<2.5V), and short-circuit protection circuit."
+    );
+    pcmStrip.position.set(0, 0, 1.08);
+    batteryGroup.add(pcmStrip);
+
+    const kapton = tagPart(
+      new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.04, 1.35), matKapton),
+      "Kapton Dielectric Insulation Strip",
+      "Heat-resistant amber polyimide film isolating the battery from PCB components underneath."
+    );
+    kapton.position.y = -0.20;
+    batteryGroup.add(kapton);
+
+    const jstPlug = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.24), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 }));
+    jstPlug.position.set(-0.7, -0.05, 1.32);
+    batteryGroup.add(jstPlug);
+
+    const wireRed = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.32, 8), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+    wireRed.rotation.x = Math.PI / 2; wireRed.position.set(-0.62, 0, 1.18); batteryGroup.add(wireRed);
+    const wireBlk = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.32, 8), matDarkTrim);
+    wireBlk.rotation.x = Math.PI / 2; wireBlk.position.set(-0.78, 0, 1.18); batteryGroup.add(wireBlk);
+
+    productRoot.add(batteryGroup);
+
+    // =========================================================================
+    // 3. CORE ENIG PCB GROUP (Realistic SMD Components & Traces)
+    // =========================================================================
+    const pcbGroup = new THREE.Group();
+    const pcb = tagPart(
+      new THREE.Mesh(createRoundedExtrude(4.0, 2.6, 0.14, 0.3, 0.02), matPCB),
+      "Custom 4-Layer ENIG PCB (40 x 26 mm)",
+      "4-layer FR4 board with gold ENIG pads, solid ground plane, and CNC vibration isolation slot."
+    );
+    pcbGroup.add(pcb);
+
+    // ESP32-C3 Module (Green/Black carrier + Gold Castellated Pins + Brushed Aluminum RF Shield)
+    const espBase = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.06, 1.18), new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.5 }));
+    espBase.position.set(-1.2, 0.10, -0.15);
+    pcbGroup.add(espBase);
+
+    for (let p = -0.45; p <= 0.45; p += 0.15) {
+      const pinL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.06), matGold);
+      pinL.position.set(-1.79, 0.10, -0.15 + p); pcbGroup.add(pinL);
+      const pinR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.06), matGold);
+      pinR.position.set(-0.61, 0.10, -0.15 + p); pcbGroup.add(pinR);
+    }
+
+    const matEspShield = new THREE.MeshStandardMaterial({ map: makeChipLabelTex('#cbd5e1', '#1e293b', 'ESP32-C3', 'BLE + MCU'), roughness: 0.25, metalness: 0.85 });
+    const espChip = tagPart(
+      new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.16, 0.88), matEspShield),
+      "ESP32-C3 SuperMini MCU",
+      "Main RISC-V processor running BLE 5.0 (Personal Mode), LoRa SPI, and fall/cardiac algorithms."
+    );
+    espChip.position.set(-1.2, 0.21, -0.05);
+    pcbGroup.add(espChip);
+
+    // MPU6050 QFN-24 IMU (Exact Center) with Gold Solder Pads
+    const matMpuTex = new THREE.MeshStandardMaterial({ map: makeChipLabelTex('#18181b', '#e2e8f0', 'MPU', '6050'), roughness: 0.35, metalness: 0.2 });
+    const mpuChip = tagPart(
+      new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.10, 0.42), matMpuTex),
+      "MPU6050 6-Axis IMU (Center of Mass)",
+      "QFN-24 accelerometer & gyroscope mounted at exact center of mass (I2C 0x68)."
+    );
+    mpuChip.position.set(0, 0.12, 0);
+    pcbGroup.add(mpuChip);
+    for (let k = -0.15; k <= 0.15; k += 0.075) {
+      const padT = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.06), matGold);
+      padT.position.set(k, 0.085, -0.22); pcbGroup.add(padT);
+      const padB = padT.clone(); padB.position.set(k, 0.085, 0.22); pcbGroup.add(padB);
+    }
+
+    // Tactile SOS Micro-Switch on PCB (aligned under red SOS button)
+    const swMetal = tagPart(
+      new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.11, 0.46), matSilver),
+      "PCB Tactile SOS Micro-Switch",
+      "6x6mm SMD tactile switch aligned directly beneath the top shell's red SOS plunger (GPIO 15/13)."
+    );
+    swMetal.position.set(0, 0.12, 0.52);
+    pcbGroup.add(swMetal);
+    const swPlunger = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 16), matRedBtn);
+    swPlunger.position.set(0, 0.20, 0.52);
+    pcbGroup.add(swPlunger);
+
+    // SX1262 LoRa RF Shield + Gold U.FL Connector + Compact Helical Copper Coil (Fully Inside Pod)
+    const matLoraTex = new THREE.MeshStandardMaterial({ map: makeChipLabelTex('#d1d5db', '#0f172a', 'SX1262', '865MHz'), roughness: 0.24, metalness: 0.85 });
+    const loraChip = tagPart(
+      new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.18, 0.90), matLoraTex),
+      "SX1262 865 MHz LoRa Radio",
+      "License-free Indian ISM band transceiver providing up to 5 km range to the Site Office Gateway."
+    );
+    loraChip.position.set(0.90, 0.16, -0.52);
+    pcbGroup.add(loraChip);
+
+    const uflConn = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.08, 12), matGold);
+    uflConn.position.set(1.40, 0.11, -0.52);
+    pcbGroup.add(uflConn);
+
+    const helixPts = [];
+    for (let i = 0; i <= 45; i++) {
+      const a = i * 0.55;
+      helixPts.push(new THREE.Vector3(1.44 + i * 0.0095, 0.16 + Math.sin(a) * 0.10, -0.52 + Math.cos(a) * 0.10));
+    }
+    const antenna = tagPart(
+      new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(helixPts), 64, 0.025, 8, false), matCopper),
+      "865 MHz Helical Spring Antenna",
+      "50-ohm impedance-matched copper coil antenna for penetrating concrete walls and basements."
+    );
+    pcbGroup.add(antenna);
+
+    // 10mm Coin Vibration Motor (Stainless casing + Crimp ring + Red/Blue micro-wires)
+    const vibMotor = tagPart(
+      new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.14, 28), matSilver),
+      "10mm Coin Vibration Motor (GPIO 5)",
+      "Haptic wrist alert for fatigue pre-warning (HR >= 140 BPM) and SOS countdown. Isolated by CNC slot."
+    );
+    vibMotor.position.set(1.25, 0.14, 0.68);
+    pcbGroup.add(vibMotor);
+
+    const vibRing = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.02, 8, 24), matDarkTrim);
+    vibRing.rotation.x = Math.PI / 2; vibRing.position.set(1.25, 0.21, 0.68);
+    pcbGroup.add(vibRing);
+
+    const vibLeadR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, 0.03), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+    vibLeadR.position.set(0.82, 0.09, 0.62); pcbGroup.add(vibLeadR);
+    const vibLeadB = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, 0.03), new THREE.MeshStandardMaterial({ color: 0x3b82f6 }));
+    vibLeadB.position.set(0.82, 0.09, 0.72); pcbGroup.add(vibLeadB);
+
+    // Piezo Speaker (Black acoustic housing + Gold brass diaphragm center)
+    const speakerBody = tagPart(
+      new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.15, 24), matDarkTrim),
+      "High-Noise Alert Speaker (GPIO 4)",
+      "Piezo transducer outputting 2600-3600 Hz alternating emergency siren when SOS is active."
+    );
+    speakerBody.position.set(-0.95, 0.14, 0.80);
+    pcbGroup.add(speakerBody);
+    const speakerDiaphragm = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.16, 20), matGold);
+    speakerDiaphragm.position.set(-0.95, 0.14, 0.80);
+    pcbGroup.add(speakerDiaphragm);
+
+    // TP4056 + AP2112K Power Stage & 0603 SMD Ceramic Capacitors/Resistors
+    const tp4056 = tagPart(
+      new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.24), matDarkTrim),
+      "TP4056 + AP2112K Power Stage",
+      "200mA Li-Po charge controller paired with ultra-low dropout 3.3V regulator."
+    );
+    tp4056.position.set(-0.15, 0.11, -0.75);
+    pcbGroup.add(tp4056);
+
+    const matCapTan = new THREE.MeshStandardMaterial({ color: 0xc2955d, roughness: 0.4 });
+    for (let cIdx = 0; cIdx < 5; cIdx++) {
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.05, 0.06), matCapTan);
+      cap.position.set(-0.55 + cIdx * 0.18, 0.095, -0.45);
+      pcbGroup.add(cap);
+    }
+
+    productRoot.add(pcbGroup);
+
+    // =========================================================================
+    // 4. BOTTOM SKIN-FACING BASEPLATE (True Hollow Tray + Optical Boss)
+    // =========================================================================
+    const bottomGroup = new THREE.Group();
+    const bottomFloor = tagPart(
+      new THREE.Mesh(createRoundedExtrude(4.32, 2.92, 0.14, 0.45, 0.04), matCharcoal),
+      "Skin-Facing Bottom Baseplate (Hollow Tray)",
+      "IP65 sweat-sealed hollow housing holding the ENIG PCB and MAX30102 optical sensor."
+    );
+    bottomFloor.position.y = -0.14;
+    bottomGroup.add(bottomFloor);
+
+    const bottomWallRim = tagPart(
+      new THREE.Mesh(createHollowWall(4.32, 2.92, 0.36, 0.45, 0.22), matCharcoal),
+      "Bottom Tray Perimeter Wall",
+      "Hollow side walls forming the internal PCB cradle cavity."
+    );
+    bottomWallRim.position.y = 0.02;
+    bottomGroup.add(bottomWallRim);
+
+    // Side Strap Retention Loops (Left & Right) - Positioned at x = ±2.38 for clean strap pass-through
+    for (const xSide of [-2.42, 2.42]) {
+      const loopBar = tagPart(
+        new THREE.Mesh(createRoundedExtrude(0.16, 2.25, 0.22, 0.05, 0.02), matCharcoal),
+        "Snap-In Strap Retention Loop",
+        "Allows the 28g electronics pod to snap out in 2 seconds so workers can wash the sweat-soaked strap."
+      );
+      loopBar.position.set(xSide, -0.02, 0);
+      bottomGroup.add(loopBar);
+      for (const zArm of [-1.06, 1.06]) {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.20, 0.14), matCharcoal);
+        arm.position.set(xSide > 0 ? 2.24 : -2.24, -0.02, zArm);
+        bottomGroup.add(arm);
+      }
+    }
+
+    // 1mm Raised Circular Optical Boss
+    const opticalBoss = tagPart(
+      new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 0.14, 32), matCharcoal),
+      "1mm Raised Optical Boss",
+      "Maintains firm wrist skin contact during heavy physical labor to prevent motion-induced PPG light leaks."
+    );
+    opticalBoss.position.set(0, -0.26, 0);
+    bottomGroup.add(opticalBoss);
+
+    const opticalWindow = tagPart(
+      new THREE.Mesh(createRoundedExtrude(0.95, 0.65, 0.1, 0.12, 0.01), matGlass),
+      "MAX30102 Optical Heart-Rate Window",
+      "Crystal-clear scratchproof window housing the MAX30102 PPG sensor (I2C 0x57) directly against wrist skin."
+    );
+    opticalWindow.position.set(0, -0.30, 0);
+    bottomGroup.add(opticalWindow);
+
+    // Realistic MAX30102 Dual-LED + Photodiode Optical Die inside the window
+    const ppgSubstrate = tagPart(
+      new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.06, 0.42), matDarkTrim),
+      "MAX30102 Optical PPG Module (I2C 0x57)",
+      "Dual Red/IR LED emitter and high-sensitivity photodiode behind the scratchproof optical window."
+    );
+    ppgSubstrate.position.set(0, -0.22, 0);
+    bottomGroup.add(ppgSubstrate);
+
+    const emitterLED = new THREE.Mesh(
+      new THREE.BoxGeometry(0.16, 0.04, 0.16),
+      new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 1.4 })
+    );
+    emitterLED.position.set(-0.15, -0.25, 0);
+    bottomGroup.add(emitterLED);
+
+    const photoDiode = new THREE.Mesh(
+      new THREE.BoxGeometry(0.22, 0.04, 0.24),
+      new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.1, metalness: 0.6 })
+    );
+    photoDiode.position.set(0.14, -0.25, 0);
+    bottomGroup.add(photoDiode);
+
+    // 4 Corner M1.4 Stainless Screws & Brass Threaded Inserts on Bottom Tray
+    for (const [sx, sz] of [[-1.88, -1.18], [1.88, -1.18], [-1.88, 1.18], [1.88, 1.18]]) {
+      const insert = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 14), matGold);
+      insert.position.set(sx, 0.04, sz);
+      bottomGroup.add(insert);
+      const screwHead = tagPart(
+        new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.06, 14), matSilver),
+        "M1.4 Corner Fastening Screw",
+        "Four stainless-steel corner screws secure the top and bottom shells tightly against the IP65 gasket."
+      );
+      screwHead.position.set(sx, 0.20, sz);
+      bottomGroup.add(screwHead);
+    }
+
+    // Cyan IP65 Silicone Waterproof Gasket Ring
+    const gasketMesh = tagPart(
+      new THREE.Mesh(createHollowWall(4.12, 2.72, 0.05, 0.38, 0.07), new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.4 })),
+      "IP65 Silicone Waterproof Gasket",
+      "Compression-molded silicone O-ring sealing the pod against tropical rain, sweat, and cement dust."
+    );
+    gasketMesh.position.y = 0.22;
+    bottomGroup.add(gasketMesh);
+
+    productRoot.add(bottomGroup);
+
+    // =========================================================================
+    // 5. TWO-PIECE WOVEN NYLON STRAP (Coils Around Left & Right Retention Bars)
+    // =========================================================================
+    const strapGroup = new THREE.Group();
+
+    // Continuous wrist U-loop that joins directly into the left (-2.42, -0.22) & right (+2.42, -0.22) retention cuffs
+    const outerPts = [];
+    const innerPts = [];
+    const rxOut = 2.50, ryOut = 1.60;
+    const rxIn  = 2.34, ryIn  = 1.44;
+    const cy = -1.42;
+
+    // Left vertical leg descending from retention bar (-2.42, -0.22) down to (-2.42, cy)
+    outerPts.push(new THREE.Vector2(-2.50, -0.22));
+    innerPts.push(new THREE.Vector2(-2.34, -0.22));
+
+    // Smooth lower wrist arc from 180 deg to 360 deg
+    for (let i = 0; i <= 40; i++) {
+      const a = Math.PI + (i / 40) * Math.PI;
+      outerPts.push(new THREE.Vector2(Math.cos(a) * rxOut, cy + Math.sin(a) * ryOut));
+      innerPts.push(new THREE.Vector2(Math.cos(a) * rxIn,  cy + Math.sin(a) * ryIn));
+    }
+
+    // Right vertical leg rising up into right retention bar (+2.42, -0.22)
+    outerPts.push(new THREE.Vector2(2.50, -0.22));
+    innerPts.push(new THREE.Vector2(2.34, -0.22));
+    const loopShape = new THREE.Shape();
+    loopShape.moveTo(outerPts[0].x, outerPts[0].y);
+    for (let i = 1; i < outerPts.length; i++) loopShape.lineTo(outerPts[i].x, outerPts[i].y);
+    for (let i = innerPts.length - 1; i >= 0; i--) loopShape.lineTo(innerPts[i].x, innerPts[i].y);
+    loopShape.closePath();
+
+    const strapGeom = new THREE.ExtrudeGeometry(loopShape, {
+      depth: 1.94,
+      bevelEnabled: true,
+      bevelSize: 0.02,
+      bevelThickness: 0.02,
+      bevelSegments: 2
+    });
+    strapGeom.translate(0, 0, -0.97);
+
+    const strapMesh = tagPart(
+      new THREE.Mesh(strapGeom, matNylon),
+      "Washable Woven Nylon Strap",
+      "Coils directly around the pod's left and right retention bars, leaving the entire underside & MAX30102 sensor 100% open to the wrist."
+    );
+    strapGroup.add(strapMesh);
+
+    // Coiled Nylon Wrap-Around Cuffs looped directly around Left (x=-2.42) & Right (x=+2.42) retention bars
+    for (const xBar of [-2.42, 2.42]) {
+      const cuff = tagPart(
+        new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 1.96, 20), matNylon),
+        "Nylon Bar-Wrap Loop",
+        "Stitched fabric loop coiled directly around the pod's side retention bar (no strap passes under the heart-rate sensor)."
+      );
+      cuff.rotation.x = Math.PI / 2;
+      cuff.position.set(xBar, -0.22, 0);
+      strapGroup.add(cuff);
+    }
+
+    // Safety-Orange Hook & Loop (Velcro) Closure Tab at bottom of wrist loop
+    const velcroTab = tagPart(
+      new THREE.Mesh(createRoundedExtrude(1.4, 2.02, 0.22, 0.08, 0.03), matOrange),
+      "Adjustable Hook & Loop Closure",
+      "High-visibility safety-orange Velcro tab for quick single-handed wrist tightening."
+    );
+    velcroTab.position.set(0, cy - ryOut + 0.05, 0);
+    strapGroup.add(velcroTab);
+
+    productRoot.add(strapGroup);
+
+    // =========================================================================
+    // 6. DETACHABLE 2-PIN MAGNETIC CHARGER CLIP (Shows How Power Enters)
+    // =========================================================================
+    const chargerGroup = new THREE.Group();
+    const chargerBody = tagPart(
+      new THREE.Mesh(createRoundedExtrude(0.55, 1.15, 0.42, 0.1, 0.03), matDarkTrim),
+      "Magnetic Charging Clip (5V USB Input)",
+      "Snaps magnetically onto the 2 brass side contacts for safe off-wrist charging (200 mA via TP4056)."
+    );
+    chargerGroup.add(chargerBody);
+
+    const chargerAccent = new THREE.Mesh(createRoundedExtrude(0.18, 1.0, 0.44, 0.05, 0.02), matOrange);
+    chargerAccent.position.set(0.12, 0, 0);
+    chargerGroup.add(chargerAccent);
+
+    // 2 Spring-Loaded Gold Pogo Pins facing the pod's side contacts
+    for (let zOff of [-0.26, 0.26]) {
+      const pogo = tagPart(
+        new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.24, 14), matGold),
+        "Spring-Loaded Pogo Pins (+5V / GND)",
+        "Delivers 5V DC into the pod's TP4056 protected Li-Po charging circuit."
+      );
+      pogo.rotation.z = Math.PI / 2;
+      pogo.position.set(-0.34, 0, zOff);
+      chargerGroup.add(pogo);
+    }
+
+    // Power Cable extending outward from charger clip
+    const cableCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.28, 0, 0),
+      new THREE.Vector3(0.95, -0.05, 0.1),
+      new THREE.Vector3(1.65, -0.25, 0.35)
+    ]);
+    const cableMesh = tagPart(
+      new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 24, 0.08, 12, false), matCharcoal),
+      "5V USB-C Charging Cable",
+      "Connects the magnetic clip to any standard 5V USB adapter at the site office charging rack."
+    );
+    chargerGroup.add(cableMesh);
+    productRoot.add(chargerGroup);
+
+    // Dynamic CAD Dashed Assembly Guide Lines
+    const guideLines = [];
+    const guideMat = new THREE.LineDashedMaterial({ color: 0x38bdf8, dashSize: 0.15, gapSize: 0.1, transparent: true, opacity: 0.45 });
+    for (const [gx, gz] of [[-1.88, -1.18], [1.88, -1.18], [-1.88, 1.18], [1.88, 1.18]]) {
+      const gGeom = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(gx, 0, gz), new THREE.Vector3(gx, 1, gz)]);
+      const line = new THREE.Line(gGeom, guideMat);
+      scene.add(line);
+      guideLines.push({ line, x: gx, z: gz });
+    }
+
+    // =========================================================================
+    // EXPLODE / DISASSEMBLE LOGIC
+    // =========================================================================
+    const slider = document.getElementById('explodeSlider');
+    const explodeLabel = document.getElementById('explodeVal');
+
+    function applyExplode(pct) {
+      const t = pct / 100;
+      explodeLabel.innerText = pct + '%';
+      topGroup.position.y     = 0.21 + t * 2.4;
+      batteryGroup.position.y = 0.11 + t * 1.25;
+      pcbGroup.position.y     = -0.09;
+      bottomGroup.position.y  = -0.20 - t * 1.15;
+      strapGroup.position.y   = -t * 1.35;
+      chargerGroup.position.set(2.50 + t * 1.35, 0.21 + t * 2.4, 0);
+
+      for (const g of guideLines) {
+        g.line.visible = pct > 5;
+        g.line.geometry.setFromPoints([
+          new THREE.Vector3(g.x, bottomGroup.position.y, g.z),
+          new THREE.Vector3(g.x, topGroup.position.y, g.z)
+        ]);
+        g.line.computeLineDistances();
+      }
+    }
+
+    slider.addEventListener('input', (e) => applyExplode(e.target.value));
+    window.setExplode = (val) => { slider.value = val; applyExplode(val); };
+    applyExplode(60);
+
+    window.toggleLayer = (name, visible) => {
+      if (name === 'top') topGroup.visible = visible;
+      if (name === 'battery') batteryGroup.visible = visible;
+      if (name === 'pcb') pcbGroup.visible = visible;
+      if (name === 'bottom') bottomGroup.visible = visible;
+      if (name === 'strap') strapGroup.visible = visible;
+      if (name === 'charger') chargerGroup.visible = visible;
+    };
+
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    window.addEventListener('pointerdown', (e) => {
+      if (e.target !== renderer.domElement) return;
+      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+      const hits = raycaster.intersectObjects(clickableMeshes);
+      if (hits.length > 0) {
+        const info = hits[0].object.userData;
+        document.getElementById('partTitle').innerText = info.title;
+        document.getElementById('partDesc').innerText = info.desc;
+      }
+    });
+
+    window.exportGLB = () => {
+      const exporter = new THREE.GLTFExporter();
+      exporter.parse(
+        productRoot,
+        (result) => {
+          const blob = new Blob([result], { type: 'model/gltf-binary' });
+          const link = document.createElement('a');
+          link.href = URL.createObjectURL(blob);
+          link.download = 'SURAKSHA_Band_V1.glb';
+          link.click();
+        },
+        { binary: true }
+      );
+    };
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      // Subtle 75 BPM optical heartbeat pulse on MAX30102 LED
+      const pulse = 0.7 + 0.8 * Math.pow(Math.max(0, Math.sin(Date.now() * 0.004)), 4);
+      emitterLED.material.emissiveIntensity = pulse;
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    // Code & JSON Modal Logic
+    let activeCodeTab = 'ino';
+    window.openCodeModal = () => {
+      document.getElementById('codeModal').style.display = 'flex';
+      switchCodeTab(activeCodeTab);
+    };
+    window.closeCodeModal = () => {
+      document.getElementById('codeModal').style.display = 'none';
+    };
+    window.switchCodeTab = (tab) => {
+      activeCodeTab = tab;
+      document.getElementById('tabInoBtn').style.background  = (tab === 'ino')  ? '#0284c7' : '#1e293b';
+      document.getElementById('tabJsonBtn').style.background = (tab === 'json') ? '#0284c7' : '#1e293b';
+      const srcId = (tab === 'ino') ? 'inoSource' : 'jsonSource';
+      document.getElementById('codeDisplay').textContent = document.getElementById(srcId).textContent.trim();
+    };
+    window.copyActiveCode = () => {
+      const txt = document.getElementById('codeDisplay').textContent;
+      navigator.clipboard.writeText(txt).then(() => {
+        const b = document.getElementById('copyBtn');
+        b.innerText = 'Copied ✔';
+        setTimeout(() => b.innerText = 'Copy Code', 1500);
+      });
+    };
+  </script>
+
+  <script type="text/plain" id="inoSource">
+/**
+ * ======================================================================================
+ * PROJECT: SURAKSHA Band V1 — Wokwi ESP32 Simulation (Screenless + Speaker + 4 Battery LEDs)
+ * Young Innovators Programme (YIP 9.0) - Government of Kerala
+ *
+ * RUGGED SCREENLESS HARDWARE:
+ *  - Board           : ESP32 DevKit v1
+ *  - MPU6050 IMU     : I2C (GPIO 21 SDA, GPIO 22 SCL)
+ *  - Heart Rate (Sim): Potentiometer SIG -> GPIO 34 (0 - 200 BPM)
+ *  - SOS Button      : Pushbutton -> GPIO 13 (or GPIO 15) and GND (5s Cancel Window)
+ *  - Haptic Motor Sim: LED (+ 220 ohm) -> GPIO 5 and GND
+ *  - Alert Speaker   : Piezo Speaker -> GPIO 4 and GND (High-volume alternating siren)
+ *  - 4 Battery LEDs  : GPIO 25 (25%), GPIO 26 (50%), GPIO 27 (75%), GPIO 14 (100%)
+ * ======================================================================================
+ */
+
+#include <Wire.h>
+#include <WiFi.h>
+#include <Adafruit_MPU6050.h>
+#include <Adafruit_Sensor.h>
+
+#define I2C_SDA_PIN       21
+#define I2C_SCL_PIN       22
+#define PIN_HR_ADC        34
+#define PIN_SOS_BTN_13    13
+#define PIN_SOS_BTN_15    15
+#define PIN_HAPTIC        5
+#define PIN_SPEAKER       4
+
+#define PIN_BAT_25        25
+#define PIN_BAT_50        26
+#define PIN_BAT_75        27
+#define PIN_BAT_100       14
+
+const char* WIFI_SSID = "Wokwi-GUEST";
+const char* WIFI_PASS = "";
+
+Adafruit_MPU6050 mpu;
+
+const char* WORKER_ID = "W-23";
+const char* SIM_LAT   = "11.258800";
+const char* SIM_LNG   = "75.780400";
+
+const float IMMOBILITY_GYRO_LIMIT    = 0.50;  // <= 0.50 rad/s = Stopped or Very Slow
+const int NO_HEARTBEAT_BPM           = 45;    // <= 45 BPM = Critically Low / No Heartbeat
+const int FATIGUE_HR_BPM             = 150;   // > 150 BPM = HBP / Heat Stroke Symptom Alarm
+const int HR_DROP_DELTA              = 30;
+const int HR_SPIKE_DELTA             = 35;
+const unsigned long COMBINED_SOS_MS  = 5000;
+const unsigned long FATIGUE_MS       = 5000;
+
+int batteryPercent = 100;
+unsigned long combinedStartTime = 0;
+bool combinedSosTriggered       = false;
+bool suddenShiftDetected        = false;
+int lastSampledBPM              = -1;
+unsigned long lastHrSampleTime  = 0;
+
+unsigned long highHRStart = 0;
+bool fatigueWarned        = false;
+
+enum SosStage { SOS_IDLE, SOS_PENDING, SOS_SENT };
+SosStage sosStage                 = SOS_IDLE;
+unsigned long sosPendingStart     = 0;
+unsigned long lastSosBeep         = 0;
+const unsigned long SOS_CANCEL_MS = 5000;
+
+String currentAlert = "NORMAL";
+unsigned long lastPrint = 0;
+unsigned long lastSirenStep = 0;
+bool sirenToneHigh = false;
+volatile bool sosPressedFlag = false;
+unsigned long lastSosHandled = 0;
+
+void IRAM_ATTR handleSosInterrupt() { sosPressedFlag = true; }
+
+void updateBatteryLEDs() {
+  digitalWrite(PIN_BAT_25,  batteryPercent >= 25  ? HIGH : LOW);
+  digitalWrite(PIN_BAT_50,  batteryPercent >= 50  ? HIGH : LOW);
+  digitalWrite(PIN_BAT_75,  batteryPercent >= 75  ? HIGH : LOW);
+  digitalWrite(PIN_BAT_100, batteryPercent >= 100 ? HIGH : LOW);
+}
+
+void triggerHaptic(int pulses, int onMs, int offMs) {
+  for (int i = 0; i < pulses; i++) {
+    digitalWrite(PIN_HAPTIC, HIGH);
+    tone(PIN_SPEAKER, 3200);
+    delay(onMs);
+    digitalWrite(PIN_HAPTIC, LOW);
+    noTone(PIN_SPEAKER);
+    if (i < pulses - 1) delay(offMs);
+  }
+}
+
+void updateEmergencySiren() {
+  if (currentAlert == "MANUAL_SOS" || currentAlert == "AUTO_SOS_CARDIAC_IMMOBILE" || currentAlert == "HEAT_STROKE_HBP_ALARM") {
+    if (millis() - lastSirenStep >= 180) {
+      lastSirenStep = millis();
+      sirenToneHigh = !sirenToneHigh;
+      tone(PIN_SPEAKER, sirenToneHigh ? 3600 : 2600);
+      digitalWrite(PIN_HAPTIC, sirenToneHigh ? HIGH : LOW);
+    }
+  } else if (sosStage != SOS_PENDING) {
+    noTone(PIN_SPEAKER);
+    digitalWrite(PIN_HAPTIC, LOW);
+  }
+}
+
+void dispatchAlert(const char* alertType, int bpm, bool isUrgent) {
+  Serial.printf("[LoRa 865MHz TX] %s,%s,%d,%d,%d%%,%s,%s\n",
+                WORKER_ID, alertType, isUrgent ? 1 : 0, bpm, batteryPercent, SIM_LAT, SIM_LNG);
+  if (isUrgent) {
+    Serial.println("[GATEWAY 3-WAY DISPATCH ACTIVATED]");
+    Serial.println("  1. [SITE CABIN] Siren ON + Flashing Worker W-23 Pin");
+    Serial.printf("  2. [112 / AMBULANCE] GPS: https://maps.google.com/?q=%s,%s\n", SIM_LAT, SIM_LNG);
+    Serial.println("  3. [FAMILY SMS] Sent to +919876543210");
+    Serial.println("  4. [COMPANY HQ] Incident logged to safety cloud");
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(PIN_HAPTIC, OUTPUT);
+  pinMode(PIN_SPEAKER, OUTPUT);
+  pinMode(PIN_BAT_25, OUTPUT); pinMode(PIN_BAT_50, OUTPUT);
+  pinMode(PIN_BAT_75, OUTPUT); pinMode(PIN_BAT_100, OUTPUT);
+  updateBatteryLEDs();
+
+  pinMode(PIN_SOS_BTN_13, INPUT_PULLUP);
+  pinMode(PIN_SOS_BTN_15, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(PIN_SOS_BTN_13), handleSosInterrupt, FALLING);
+  attachInterrupt(digitalPinToInterrupt(PIN_SOS_BTN_15), handleSosInterrupt, FALLING);
+
+  Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
+  if (!mpu.begin(0x68, &Wire)) while (1) delay(100);
+  mpu.setAccelerometerRange(MPU6050_RANGE_8_G);
+  mpu.setGyroRange(MPU6050_RANGE_500_DEG);
+  mpu.setFilterBandwidth(MPU6050_BAND_21_HZ);
+
+  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  triggerHaptic(1, 200, 0);
+}
+
+void loop() {
+  int bpm = map(analogRead(PIN_HR_ADC), 0, 4095, 0, 200);
+  if (lastSampledBPM == -1) lastSampledBPM = bpm;
+
+  sensors_event_t a, g, temp;
+  mpu.getEvent(&a, &g, &temp);
+  float netAcc  = sqrt(sq(a.acceleration.x) + sq(a.acceleration.y) + sq(a.acceleration.z)) / 9.80665;
+  float netGyro = sqrt(sq(g.gyro.x) + sq(g.gyro.y) + sq(g.gyro.z));
+
+  if (Serial.available() > 0) {
+    char cmd = Serial.read();
+    if (cmd == 's' || cmd == 'S' || cmd == 'c' || cmd == 'C') sosPressedFlag = true;
+    if (cmd == 'b' || cmd == 'B') {
+      batteryPercent -= 25; if (batteryPercent < 25) batteryPercent = 100;
+      updateBatteryLEDs();
+    }
+  }
+  if (digitalRead(PIN_SOS_BTN_13) == LOW || digitalRead(PIN_SOS_BTN_15) == LOW) sosPressedFlag = true;
+
+  if (sosPressedFlag) {
+    sosPressedFlag = false;
+    if (millis() - lastSosHandled > 450) {
+      lastSosHandled = millis();
+      if (sosStage == SOS_IDLE) {
+        sosStage = SOS_PENDING; sosPendingStart = millis(); lastSosBeep = millis();
+        currentAlert = "SOS_PENDING_5S"; triggerHaptic(1, 100, 0);
+      } else if (sosStage == SOS_PENDING) {
+        sosStage = SOS_IDLE; currentAlert = "NORMAL"; triggerHaptic(1, 80, 0);
+      } else {
+        sosStage = SOS_IDLE; combinedSosTriggered = false; currentAlert = "NORMAL"; noTone(PIN_SPEAKER);
+      }
+    }
+  }
+
+  if (sosStage == SOS_PENDING) {
+    unsigned long elapsed = millis() - sosPendingStart;
+    if (elapsed >= SOS_CANCEL_MS) {
+      sosStage = SOS_SENT; currentAlert = "MANUAL_SOS";
+      dispatchAlert("MANUAL_SOS", bpm, true);
+    } else if (millis() - lastSosBeep >= 1000) {
+      lastSosBeep = millis(); triggerHaptic(1, 80, 0);
+    }
+  }
+
+  if (millis() - lastHrSampleTime >= 1000) {
+    int deltaBPM = bpm - lastSampledBPM;
+    lastHrSampleTime = millis();
+    if (deltaBPM <= -HR_DROP_DELTA || deltaBPM >= HR_SPIKE_DELTA) suddenShiftDetected = true;
+    lastSampledBPM = bpm;
+  }
+
+  bool noMovement     = (netGyro <= IMMOBILITY_GYRO_LIMIT);
+  bool abnormalOrNoHR = (bpm <= NO_HEARTBEAT_BPM) || suddenShiftDetected;
+  if (noMovement && abnormalOrNoHR) {
+    if (combinedStartTime == 0) combinedStartTime = millis();
+    else if (millis() - combinedStartTime >= COMBINED_SOS_MS && !combinedSosTriggered) {
+      combinedSosTriggered = true; currentAlert = "AUTO_SOS_CARDIAC_IMMOBILE";
+      dispatchAlert("AUTO_SOS_CARDIAC_IMMOBILE", bpm, true);
+    }
+  } else {
+    combinedStartTime = 0;
+    if (!noMovement) {
+      suddenShiftDetected = false;
+      if (combinedSosTriggered) { combinedSosTriggered = false; currentAlert = "NORMAL"; noTone(PIN_SPEAKER); }
+    }
+  }
+
+  if (bpm > FATIGUE_HR_BPM) {
+    if (highHRStart == 0) highHRStart = millis();
+    else if (millis() - highHRStart >= FATIGUE_MS && !fatigueWarned) {
+      fatigueWarned = true;
+      if (currentAlert == "NORMAL") currentAlert = "HEAT_STROKE_HBP_ALARM";
+      triggerHaptic(3, 400, 200);
+      dispatchAlert("HEAT_STROKE_HBP_ALARM", bpm, true);
+    }
+  } else {
+    highHRStart = 0; fatigueWarned = false;
+    if (currentAlert == "HEAT_STROKE_HBP_ALARM") currentAlert = "NORMAL";
+  }
+
+  updateEmergencySiren();
+
+  if (millis() - lastPrint >= 1000) {
+    lastPrint = millis();
+    Serial.printf("[TELEMETRY] HR: %d BPM | Acc: %.2f G | Gyro: %.2f rad/s | Bat: %d%% | Status: %s\n",
+                  bpm, netAcc, netGyro, batteryPercent, currentAlert.c_str());
+  }
+}
+  </script>
+
+  <script type="text/plain" id="jsonSource">
+{
+  "version": 1,
+  "author": "SURAKSHA Band V1 (YIP 9.0 - Screenless)",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-v1", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-mpu6050", "id": "imu1", "top": -120, "left": 180, "attrs": {} },
+    { "type": "wokwi-potentiometer", "id": "pot1", "top": 60, "left": -150, "attrs": {} },
+    { "type": "wokwi-pushbutton", "id": "btn1", "top": 150, "left": 180, "attrs": { "color": "red", "label": "SOS" } },
+    { "type": "wokwi-led", "id": "led1", "top": 20, "left": 190, "attrs": { "color": "red", "label": "HAPTIC" } },
+    { "type": "wokwi-resistor", "id": "r1", "top": 85, "left": 195, "attrs": { "value": "220" } },
+    { "type": "wokwi-buzzer", "id": "bz1", "top": 10, "left": 270, "attrs": { "volume": "1.0" } },
+    { "type": "wokwi-led", "id": "bat1", "top": -120, "left": -160, "attrs": { "color": "red", "label": "25%" } },
+    { "type": "wokwi-resistor", "id": "rb1", "top": -55, "left": -155, "attrs": { "value": "220" } },
+    { "type": "wokwi-led", "id": "bat2", "top": -120, "left": -115, "attrs": { "color": "green", "label": "50%" } },
+    { "type": "wokwi-resistor", "id": "rb2", "top": -55, "left": -110, "attrs": { "value": "220" } },
+    { "type": "wokwi-led", "id": "bat3", "top": -120, "left": -70, "attrs": { "color": "green", "label": "75%" } },
+    { "type": "wokwi-resistor", "id": "rb3", "top": -55, "left": -65, "attrs": { "value": "220" } },
+    { "type": "wokwi-led", "id": "bat4", "top": -120, "left": -25, "attrs": { "color": "green", "label": "100%" } },
+    { "type": "wokwi-resistor", "id": "rb4", "top": -55, "left": -20, "attrs": { "value": "220" } }
+  ],
+  "connections": [
+    [ "esp:TX0", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX0", "$serialMonitor:TX", "", [] ],
+    [ "imu1:VCC", "esp:3V3", "red", [ "v0" ] ],
+    [ "imu1:GND", "esp:GND.1", "black", [ "v0" ] ],
+    [ "imu1:SDA", "esp:D21", "green", [ "v0" ] ],
+    [ "imu1:SCL", "esp:D22", "blue", [ "v0" ] ],
+    [ "pot1:VCC", "esp:3V3", "red", [ "v0" ] ],
+    [ "pot1:GND", "esp:GND.2", "black", [ "v0" ] ],
+    [ "pot1:SIG", "esp:D34", "orange", [ "v0" ] ],
+    [ "btn1:1.l", "esp:D13", "purple", [ "v0" ] ],
+    [ "btn1:2.l", "esp:GND.1", "black", [ "v0" ] ],
+    [ "esp:D5", "r1:1", "yellow", [ "v0" ] ],
+    [ "r1:2", "led1:A", "yellow", [ "v0" ] ],
+    [ "led1:C", "esp:GND.1", "black", [ "v0" ] ],
+    [ "esp:D4", "bz1:2", "cyan", [ "v0" ] ],
+    [ "bz1:1", "esp:GND.1", "black", [ "v0" ] ],
+    [ "esp:D25", "rb1:1", "green", [ "v0" ] ],
+    [ "rb1:2", "bat1:A", "green", [ "v0" ] ],
+    [ "bat1:C", "esp:GND.2", "black", [ "v0" ] ],
+    [ "esp:D26", "rb2:1", "green", [ "v0" ] ],
+    [ "rb2:2", "bat2:A", "green", [ "v0" ] ],
+    [ "bat2:C", "esp:GND.2", "black", [ "v0" ] ],
+    [ "esp:D27", "rb3:1", "green", [ "v0" ] ],
+    [ "rb3:2", "bat3:A", "green", [ "v0" ] ],
+    [ "bat3:C", "esp:GND.2", "black", [ "v0" ] ],
+    [ "esp:D14", "rb4:1", "green", [ "v0" ] ],
+    [ "rb4:2", "bat4:A", "green", [ "v0" ] ],
+    [ "bat4:C", "esp:GND.2", "black", [ "v0" ] ]
+  ]
+}
+  </script>
+</body>
+</html>

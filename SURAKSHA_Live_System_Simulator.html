@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SURAKSHA Band V1 — Live System &amp; Site Cabin Simulator</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: #090d16; color: #f8fafc; min-height: 100vh; padding: 18px; }
+
+    .topbar {
+      max-width: 1280px; margin: 0 auto 18px; display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid #1e293b; padding-bottom: 12px; flex-wrap: wrap; gap: 12px;
+    }
+    .topbar h1 { margin: 0; font-size: 20px; color: #38bdf8; }
+    .topbar p { margin: 3px 0 0; font-size: 12.5px; color: #94a3b8; }
+    .nav-actions { display: flex; gap: 10px; align-items: center; }
+    .nav-btn {
+      background: #1e293b; color: #f8fafc; border: 1px solid #334155; padding: 8px 14px;
+      border-radius: 8px; font-size: 12.5px; font-weight: 600; text-decoration: none; cursor: pointer;
+    }
+    .nav-btn:hover { border-color: #38bdf8; background: #334155; }
+
+    .layout { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 410px 1fr; gap: 18px; }
+    @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+
+    .card {
+      background: #111827; border: 1px solid #1e293b; border-radius: 12px; padding: 16px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+    .card h2 { margin: 0 0 12px; font-size: 15px; color: #e2e8f0; border-bottom: 1px solid #1e293b; padding-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    .badge { font-size: 11px; background: #0369a1; color: #e0f2fe; padding: 2px 8px; border-radius: 12px; font-weight: 600; }
+
+    /* Hardware Pod Status Box */
+    .pod-hw {
+      background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px; margin-bottom: 14px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .led-row { display: flex; gap: 10px; align-items: center; }
+    .led-unit { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; color: #94a3b8; }
+    .led-dot {
+      width: 14px; height: 14px; border-radius: 50%; background: #1e293b; border: 1px solid #475569;
+      transition: all 0.2s;
+    }
+    .led-dot.red-on   { background: #ef4444; box-shadow: 0 0 10px #ef4444; border-color: #fca5a5; }
+    .led-dot.green-on { background: #22c55e; box-shadow: 0 0 10px #22c55e; border-color: #86efac; }
+    .led-dot.haptic-on { background: #f97316; box-shadow: 0 0 12px #f97316; border-color: #fdba74; }
+
+    .ctrl { margin-bottom: 14px; }
+    .ctrl label { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600; color: #cbd5e1; margin-bottom: 6px; }
+    input[type="range"] { width: 100%; accent-color: #38bdf8; cursor: pointer; }
+    .preset-row { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+    .preset-btn {
+      flex: 1; background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 5px 8px;
+      border-radius: 6px; font-size: 11px; cursor: pointer;
+    }
+    .preset-btn:hover { border-color: #38bdf8; color: #ffffff; }
+
+    .sos-btn {
+      width: 100%; padding: 13px; border-radius: 10px; border: 2px solid #f87171;
+      background: #dc2626; color: white; font-size: 14px; font-weight: 700; cursor: pointer;
+      box-shadow: 0 4px 16px rgba(220, 38, 38, 0.35); transition: transform 0.1s;
+    }
+    .sos-btn:active { transform: scale(0.98); }
+    .sos-btn.pending { background: #d97706; border-color: #fbbf24; animation: pulse 0.8s infinite; }
+
+    /* Right Dashboard */
+    .status-banner {
+      padding: 14px 16px; border-radius: 10px; font-weight: 700; font-size: 15px; text-align: center;
+      margin-bottom: 14px; transition: all 0.25s;
+    }
+    .st-normal { background: #064e3b; color: #a7f3d0; border: 1px solid #10b981; }
+    .st-warn   { background: #78350f; color: #fde68a; border: 1px solid #f59e0b; }
+    .st-crit   { background: #7f1d1d; color: #fecaca; border: 1px solid #ef4444; animation: pulse 0.7s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+
+    .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+    .metric { background: #0f172a; border: 1px solid #1e293b; border-radius: 8px; padding: 10px; text-align: center; }
+    .metric .m-lbl { font-size: 10.5px; text-transform: uppercase; color: #94a3b8; }
+    .metric .m-val { font-size: 20px; font-weight: 700; color: #f8fafc; margin-top: 4px; }
+
+    .dispatch-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+    .dispatch-box { background: #0f172a; border: 1px solid #1e293b; border-radius: 8px; padding: 12px; font-size: 12px; }
+    .dispatch-box h3 { margin: 0 0 8px; font-size: 12.5px; color: #38bdf8; }
+    .d-item { padding: 5px 8px; border-radius: 5px; margin-bottom: 5px; background: #1e293b; color: #94a3b8; display: flex; justify-content: space-between; }
+    .d-item.active { background: #7f1d1d; color: #fecaca; border: 1px solid #ef4444; font-weight: 600; }
+
+    /* Mini Site Map SVG */
+    .map-box {
+      background: #0b1220; border: 1px solid #1e293b; border-radius: 8px; padding: 10px;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .serial-console {
+      background: #020617; border: 1px solid #1e293b; border-radius: 8px; padding: 10px;
+      font-family: Consolas, Monaco, monospace; font-size: 11.5px; color: #34d399;
+      height: 175px; overflow-y: auto; line-height: 1.45;
+    }
+
+    /* Mobile View Optimization (360 x 800 px) */
+    @media (max-width: 600px) {
+      body { padding: 10px; }
+      .topbar h1 { font-size: 16px; }
+      .topbar p { font-size: 11px; }
+      .nav-actions { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: 6px; }
+      .nav-btn { text-align: center; padding: 7px 6px; font-size: 11.5px; }
+      .card { padding: 12px; }
+      .metrics-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+      .metric .m-val { font-size: 17px; }
+      .dispatch-grid { grid-template-columns: 1fr; gap: 10px; }
+      .status-banner { font-size: 13px; padding: 10px; }
+      .serial-console { height: 150px; font-size: 10.5px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div>
+      <h1>SURAKSHA Band V1 — Live Firmware &amp; Site Cabin Simulator</h1>
+      <p>Exact Browser Execution of <code>sketch.ino</code> (SURAKSHA_BAND_V_1.zip) • Worker W-23 • 865 MHz LoRa</p>
+    </div>
+    <div class="nav-actions">
+      <button class="nav-btn" id="startBtn" onclick="startSim()" style="background:#065f46; border-color:#10b981; color:#ecfdf5;">▶ Start Code</button>
+      <button class="nav-btn" id="stopBtn" onclick="stopSim()" style="background:#7f1d1d; border-color:#ef4444; color:#fecaca;">⏹ Stop Code</button>
+      <button class="nav-btn" onclick="resetConsole()">🗑 Reset Log</button>
+      <button class="nav-btn" id="audioToggleBtn" onclick="toggleAudio()">🔊 Siren: ON</button>
+      <a class="nav-btn" href="DISMANTLED_LAYOUT_VISUAL.html">📐 Dismantled Layout</a>
+      <a class="nav-btn" href="SURAKSHA_3D_AR_Viewer.html">🧊 3D / AR Model</a>
+    </div>
+  </div>
+
+  <div class="layout">
+    <!-- LEFT: Wearable Hardware Controls -->
+    <div class="card">
+      <h2>Wearable Hardware Controls <span class="badge">ESP32 Node</span></h2>
+
+      <!-- 4 Battery LEDs + Haptic LED -->
+      <div class="pod-hw">
+        <div>
+          <div style="font-size:11px; color:#94a3b8; margin-bottom:6px;">4-LED Battery (GPIO 25/26/27/14)</div>
+          <div class="led-row">
+            <div class="led-unit"><div id="led25" class="led-dot red-on"></div>25%</div>
+            <div class="led-unit"><div id="led50" class="led-dot green-on"></div>50%</div>
+            <div class="led-unit"><div id="led75" class="led-dot green-on"></div>75%</div>
+            <div class="led-unit"><div id="led100" class="led-dot green-on"></div>100%</div>
+          </div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:11px; color:#94a3b8; margin-bottom:6px;">Haptic (GPIO 5)</div>
+          <div style="display:flex; justify-content:flex-end; align-items:center; gap:8px;">
+            <div id="ledHaptic" class="led-dot"></div>
+            <button class="preset-btn" style="flex:none;" onclick="cycleBattery()">Cycle Bat</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Heart Rate Potentiometer -->
+      <div class="ctrl">
+        <label>
+          <span>Heart Rate Sensor (Potentiometer GPIO 34)</span>
+          <span id="hrDisp" style="color:#38bdf8;">78 BPM</span>
+        </label>
+        <input type="range" id="hrSlider" min="0" max="200" value="78" />
+        <div class="preset-row">
+          <button class="preset-btn" onclick="setHR(78)">Normal (78)</button>
+          <button class="preset-btn" onclick="setHR(160)">Heat/HBP (&gt;150)</button>
+          <button class="preset-btn" onclick="setHR(0)">Drop / 0 BPM</button>
+        </div>
+      </div>
+
+      <!-- MPU6050 Movement / Gyroscope -->
+      <div class="ctrl">
+        <label>
+          <span>MPU6050 Movement (Gyro rad/s)</span>
+          <span id="gyroDisp" style="color:#34d399;">1.20 rad/s</span>
+        </label>
+        <input type="range" id="gyroSlider" min="0" max="400" value="120" />
+        <div class="preset-row">
+          <button class="preset-btn" onclick="setGyro(1.20)">Moving (1.20)</button>
+          <button class="preset-btn" onclick="setGyro(0.05)">Stopped (0.05)</button>
+        </div>
+      </div>
+
+      <!-- Manual SOS Button with 5s Cancel Window -->
+      <div class="ctrl" style="margin-top:16px;">
+        <button id="sosBtn" class="sos-btn" onclick="pressSOS()">🚨 PRESS SOS BUTTON (GPIO 13)</button>
+        <div id="sosHint" style="font-size:11px; color:#94a3b8; text-align:center; margin-top:6px;">
+          5-second accidental-press cancel window enabled
+        </div>
+      </div>
+
+      <!-- Rules Cheat Sheet -->
+      <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:10px; font-size:11.5px; color:#94a3b8; line-height:1.5;">
+        <strong style="color:#e2e8f0;">Active Firmware Rules (from <code>sketch.ino</code>):</strong><br>
+        • <strong>Resting:</strong> Gyro &le; 0.50 + Normal HR (46–150) &rarr; <strong>SAFE</strong><br>
+        • <strong>Heat Stroke / HBP:</strong> HR &gt; 150 BPM for 5s &rarr; <strong>Alarm + Warning</strong><br>
+        • <strong>Auto-SOS:</strong> Gyro &le; 0.50 <strong>AND</strong> (HR &le; 45 or &Delta;HR &ge; 30/35) for 5s &rarr; <strong>Siren + Dispatch</strong><br>
+        • <strong>Manual SOS:</strong> 5s countdown (press again to cancel)
+      </div>
+    </div>
+
+    <!-- RIGHT: Site Cabin Office Dashboard -->
+    <div class="card">
+      <h2>Site Cabin 865 MHz LoRa Gateway Dashboard <span class="badge">Live Telemetry</span></h2>
+
+      <div id="statusBanner" class="status-banner st-normal">STATUS: NORMAL OPERATION — ALL WORKERS SAFE</div>
+
+      <div class="metrics-grid">
+        <div class="metric">
+          <div class="m-lbl">Worker ID</div>
+          <div class="m-val" style="color:#38bdf8;">W-23</div>
+        </div>
+        <div class="metric">
+          <div class="m-lbl">Heart Rate</div>
+          <div class="m-val" id="mHR">78 <small style="font-size:12px;">BPM</small></div>
+        </div>
+        <div class="metric">
+          <div class="m-lbl">Motion (Gyro)</div>
+          <div class="m-val" id="mGyro">1.20 <small style="font-size:12px;">rad/s</small></div>
+        </div>
+        <div class="metric">
+          <div class="m-lbl">Battery</div>
+          <div class="m-val" id="mBat">100%</div>
+        </div>
+      </div>
+
+      <div class="dispatch-grid">
+        <!-- 3-Way Dispatch Status -->
+        <div class="dispatch-box">
+          <h3>3-Way Automated Emergency Dispatch</h3>
+          <div id="dCabin" class="d-item"><span>1. Site Cabin Siren (GPIO 4)</span><span id="dCabinSt">STANDBY</span></div>
+          <div id="d112"   class="d-item"><span>2. Emergency 112 / Ambulance</span><span id="d112St">STANDBY</span></div>
+          <div id="dFam"   class="d-item"><span>3. Family SMS (+919876543210)</span><span id="dFamSt">STANDBY</span></div>
+          <div id="dHQ"    class="d-item"><span>4. Company HQ Safety Cloud</span><span id="dHQSt">STANDBY</span></div>
+        </div>
+
+        <!-- Site Sector Map -->
+        <div class="map-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <span style="font-size:12px; font-weight:600; color:#38bdf8;">Live GPS: 11.258800, 75.780400</span>
+            <a href="https://maps.google.com/?q=11.258800,75.780400" target="_blank" style="font-size:11px; color:#38bdf8;">Open Maps &nearr;</a>
+          </div>
+          <svg viewBox="0 0 260 110" style="width:100%; height:105px; background:#090d16; border-radius:6px; border:1px solid #1e293b;">
+            <line x1="0" y1="35" x2="260" y2="35" stroke="#1e293b" stroke-width="1"/>
+            <line x1="0" y1="75" x2="260" y2="75" stroke="#1e293b" stroke-width="1"/>
+            <line x1="90" y1="0" x2="90" y2="110" stroke="#1e293b" stroke-width="1"/>
+            <line x1="180" y1="0" x2="180" y2="110" stroke="#1e293b" stroke-width="1"/>
+            <text x="10" y="20" fill="#64748b" font-size="9">Site Gate &amp; Cabin</text>
+            <text x="100" y="20" fill="#64748b" font-size="9">Tower A (Scaffold Fl 4)</text>
+            <circle cx="35" cy="80" r="5" fill="#38bdf8"/>
+            <text x="44" y="83" fill="#94a3b8" font-size="9">LoRa GW</text>
+            <circle id="mapPin" cx="165" cy="58" r="8" fill="#10b981"/>
+            <text x="178" y="61" fill="#f8fafc" font-size="10" font-weight="bold">W-23 (Ramesh K.)</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Live Wokwi-Style Hardware Circuit Diagram -->
+      <div style="background:#0b1220; border:1px solid #1e293b; border-radius:8px; padding:10px; margin-bottom:12px;">
+        <div style="font-size:11.5px; font-weight:600; color:#38bdf8; margin-bottom:6px; display:flex; justify-content:space-between;">
+          <span>Live Circuit Wiring (ESP32 DevKit V1 — Hardware Layout)</span>
+          <span style="color:#94a3b8; font-weight:normal;">LEDs, dial, speaker &amp; SOS button are live!</span>
+        </div>
+        <svg viewBox="0 0 640 420" style="width:100%; height:295px; background:#262626; border-radius:6px; border:1px solid #334155;">
+          <!-- 4 BATTERY LEDs + 220 OHM RESISTORS (Top Left) -->
+          <g id="batLedGroup">
+            <!-- 25% Red LED -->
+            <rect x="44" y="34" width="16" height="24" rx="8" fill="#ef4444" id="svgBat25" stroke="#7f1d1d" stroke-width="1"/>
+            <text x="52" y="70" fill="#94a3b8" font-size="9" text-anchor="middle">25%</text>
+            <!-- 50% Green LED -->
+            <rect x="94" y="34" width="16" height="24" rx="8" fill="#22c55e" id="svgBat50" stroke="#14532d" stroke-width="1"/>
+            <text x="102" y="70" fill="#94a3b8" font-size="9" text-anchor="middle">50%</text>
+            <!-- 75% Green LED -->
+            <rect x="144" y="34" width="16" height="24" rx="8" fill="#22c55e" id="svgBat75" stroke="#14532d" stroke-width="1"/>
+            <text x="152" y="70" fill="#94a3b8" font-size="9" text-anchor="middle">75%</text>
+            <!-- 100% Green LED -->
+            <rect x="194" y="34" width="16" height="24" rx="8" fill="#22c55e" id="svgBat100" stroke="#14532d" stroke-width="1"/>
+            <text x="202" y="70" fill="#94a3b8" font-size="9" text-anchor="middle">100%</text>
+
+            <!-- 4 Resistors -->
+            <g fill="#d6b47c" stroke="#785a28" stroke-width="0.8">
+              <rect x="52" y="88" width="32" height="10" rx="3"/>
+              <rect x="102" y="88" width="32" height="10" rx="3"/>
+              <rect x="152" y="88" width="32" height="10" rx="3"/>
+              <rect x="202" y="88" width="32" height="10" rx="3"/>
+            </g>
+            <!-- Green signal wires to D25/D26/D27/D14 -->
+            <polyline points="56,58 56,82 225,82 225,256" fill="none" stroke="#16a34a" stroke-width="2"/>
+            <polyline points="106,58 106,82" fill="none" stroke="#16a34a" stroke-width="2"/>
+            <polyline points="156,58 156,82" fill="none" stroke="#16a34a" stroke-width="2"/>
+            <polyline points="206,58 206,82" fill="none" stroke="#16a34a" stroke-width="2"/>
+            <!-- Black GND wires -->
+            <polyline points="48,58 48,325 225,325" fill="none" stroke="#0f172a" stroke-width="2.5"/>
+            <line x1="98" y1="58" x2="98" y2="325" stroke="#0f172a" stroke-width="2"/>
+            <line x1="148" y1="58" x2="148" y2="325" stroke="#0f172a" stroke-width="2"/>
+            <line x1="198" y1="58" x2="198" y2="325" stroke="#0f172a" stroke-width="2"/>
+          </g>
+
+          <!-- POTENTIOMETER (HR Sensor Sim - Bottom Left) -->
+          <g>
+            <rect x="44" y="210" width="76" height="84" rx="5" fill="#0369a1" stroke="#38bdf8" stroke-width="1"/>
+            <circle cx="82" cy="248" r="24" fill="#cbd5e1" stroke="#64748b" stroke-width="2"/>
+            <line id="potNeedle" x1="82" y1="248" x2="66" y2="262" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+            <text x="82" y="305" fill="#94a3b8" font-size="9" text-anchor="middle">HR POT (D34)</text>
+            <!-- Orange SIG wire to D34 -->
+            <polyline points="82,286 82,190 225,190" fill="none" stroke="#f59e0b" stroke-width="2.5"/>
+            <!-- Red 3.3V wire -->
+            <polyline points="96,286 96,345 342,345" fill="none" stroke="#dc2626" stroke-width="2.2"/>
+          </g>
+
+          <!-- CENTER ESP32 DEVKIT V1 -->
+          <g>
+            <rect x="225" y="138" width="124" height="225" rx="6" fill="#18181b" stroke="#3f3f46" stroke-width="1.5"/>
+            <!-- PCB Antenna trace -->
+            <path d="M265,148 L315,148 L315,158 L275,158 L275,166 L315,166" fill="none" stroke="#52525b" stroke-width="2"/>
+            <!-- Silver ESP32-WROOM Shield -->
+            <rect x="247" y="172" width="80" height="88" rx="3" fill="#71717a" stroke="#a1a1aa"/>
+            <text x="287" y="218" fill="#e4e4e7" font-size="14" font-weight="bold" text-anchor="middle">ESP32</text>
+            <!-- Micro USB + Buttons -->
+            <rect x="272" y="340" width="30" height="22" rx="2" fill="#d4d4d8"/>
+            <circle cx="250" cy="345" r="5" fill="#e4e4e7"/>
+            <circle cx="324" cy="345" r="5" fill="#e4e4e7"/>
+            <!-- Pin labels inside ESP32 -->
+            <text x="233" y="193" fill="#fbbf24" font-size="8" font-family="monospace">D34</text>
+            <text x="233" y="259" fill="#4ade80" font-size="8" font-family="monospace">D25-14</text>
+            <text x="233" y="314" fill="#c084fc" font-size="8" font-family="monospace">D13</text>
+            <text x="342" y="196" fill="#60a5fa" font-size="8" font-family="monospace" text-anchor="end">D22</text>
+            <text x="342" y="228" fill="#4ade80" font-size="8" font-family="monospace" text-anchor="end">D21</text>
+            <text x="342" y="258" fill="#facc15" font-size="8" font-family="monospace" text-anchor="end">D5</text>
+            <text x="342" y="294" fill="#22d3ee" font-size="8" font-family="monospace" text-anchor="end">D4</text>
+          </g>
+
+          <!-- MPU6050 IMU MODULE (Top Right) -->
+          <g>
+            <rect x="440" y="22" width="90" height="58" rx="4" fill="#0369a1" stroke="#38bdf8" stroke-width="1"/>
+            <rect x="476" y="42" width="18" height="18" fill="#18181b"/>
+            <text x="485" y="16" fill="#94a3b8" font-size="9" text-anchor="middle">MPU6050 IMU</text>
+            <!-- Blue SCL -> D22, Green SDA -> D21, Black GND, Red 3.3V -->
+            <polyline points="496,80 496,193 349,193" fill="none" stroke="#3b82f6" stroke-width="2.2"/>
+            <polyline points="484,80 484,225 349,225" fill="none" stroke="#22c55e" stroke-width="2.2"/>
+            <polyline points="508,80 508,325 349,325" fill="none" stroke="#0f172a" stroke-width="2.2"/>
+            <polyline points="520,80 520,345 349,345" fill="none" stroke="#dc2626" stroke-width="2.2"/>
+          </g>
+
+          <!-- HAPTIC LED + RESISTOR (Middle Right) -->
+          <g>
+            <rect x="468" y="182" width="18" height="26" rx="9" fill="#7f1d1d" id="svgHapticLED" stroke="#dc2626" stroke-width="1"/>
+            <text x="477" y="220" fill="#94a3b8" font-size="9" text-anchor="middle">HAPTIC</text>
+            <rect x="460" y="248" width="34" height="10" rx="3" fill="#d6b47c" stroke="#785a28"/>
+            <line id="wireHaptic" x1="349" y1="253" x2="460" y2="253" stroke="#eab308" stroke-width="2.5"/>
+            <polyline points="494,253 512,253 512,208 480,208" fill="none" stroke="#eab308" stroke-width="2"/>
+            <line x1="472" y1="208" x2="472" y2="325" stroke="#0f172a" stroke-width="2"/>
+          </g>
+
+          <!-- HIGH-NOISE PIEZO SPEAKER (Right) -->
+          <g>
+            <circle cx="576" cy="212" r="36" fill="#090d16" id="svgSirenBody" stroke="#334155" stroke-width="3"/>
+            <circle cx="576" cy="212" r="24" fill="#18181b" stroke="#475569" stroke-width="1.5"/>
+            <circle cx="576" cy="212" r="6" fill="#cbd5e1"/>
+            <text x="576" y="262" fill="#94a3b8" font-size="9" text-anchor="middle">SIREN (D4)</text>
+            <polyline id="wireSiren" points="349,290 582,290 582,248" fill="none" stroke="#06b6d4" stroke-width="2.5"/>
+            <polyline points="570,248 570,325 349,325" fill="none" stroke="#0f172a" stroke-width="2.2"/>
+          </g>
+
+          <!-- CLICKABLE RED SOS PUSHBUTTON (Bottom Right) -->
+          <g onclick="pressSOS()" style="cursor:pointer;">
+            <rect x="444" y="328" width="54" height="54" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/>
+            <circle cx="471" cy="355" r="16" fill="#dc2626" id="svgSosBtn" stroke="#991b1b" stroke-width="2"/>
+            <text x="471" y="396" fill="#f87171" font-size="10" font-weight="bold" text-anchor="middle">SOS (Click!)</text>
+            <!-- Purple wire to D13 -->
+            <polyline id="wireSOS" points="225,310 434,310 434,344 444,344" fill="none" stroke="#9333ea" stroke-width="2.5"/>
+            <line x1="444" y1="366" x2="349" y2="325" stroke="#0f172a" stroke-width="2"/>
+          </g>
+        </svg>
+      </div>
+
+      <!-- Live Heart Rate & Gyroscope Graph -->
+      <div style="background:#0b1220; border:1px solid #1e293b; border-radius:8px; padding:10px; margin-bottom:12px;">
+        <div style="font-size:11.5px; font-weight:600; color:#e2e8f0; margin-bottom:6px; display:flex; justify-content:space-between;">
+          <span>Live Biometric &amp; Motion Graph</span>
+          <span style="font-weight:normal; font-size:11px;">
+            <span style="color:#38bdf8;">&#9644; Heart Rate (BPM)</span> &nbsp;|&nbsp;
+            <span style="color:#22c55e;">&#9644; Gyroscope (rad/s)</span> &nbsp;|&nbsp;
+            <span style="color:#ef4444;">--- 150 BPM Limit</span>
+          </span>
+        </div>
+        <canvas id="telemetryChart" width="740" height="125" style="width:100%; height:125px; background:#060a14; border-radius:6px; border:1px solid #1e293b; display:block;"></canvas>
+      </div>
+
+      <!-- Simulated ESP32 Serial Monitor -->
+      <div style="font-size:11.5px; color:#94a3b8; margin-bottom:4px;">ESP32 Serial Monitor Output (115200 baud)</div>
+      <div id="serialLog" class="serial-console"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // EXACT PORT OF sketch.ino LOGIC
+    // =========================================================================
+    const IMMOBILITY_GYRO_LIMIT = 0.50;
+    const NO_HEARTBEAT_BPM      = 45;
+    const FATIGUE_HR_BPM        = 150; // > 150 BPM = HBP / Heat Stroke Symptom Alarm
+    const HR_DROP_DELTA         = 30;
+    const HR_SPIKE_DELTA        = 35;
+    const COMBINED_SOS_MS       = 5000;
+    const FATIGUE_MS            = 5000;
+    const SOS_CANCEL_MS         = 5000;
+
+    let batteryPercent = 100;
+    let currentAlert   = "NORMAL";
+    let sosStage       = "SOS_IDLE"; // SOS_IDLE | SOS_PENDING | SOS_SENT
+    let sosPendingStart = 0;
+    let lastSosBeep     = 0;
+
+    let combinedStartTime    = 0;
+    let combinedSosTriggered = false;
+    let suddenShiftDetected  = false;
+    let lastSampledBPM       = 78;
+    let highHRStart          = 0;
+    let fatigueWarned        = false;
+
+    // Web Audio API Siren (2600 Hz <-> 3600 Hz)
+    let audioEnabled = true;
+    let audioCtx = null;
+    let sirenInterval = null;
+    let sirenHigh = false;
+
+    function logSerial(msg) {
+      const box = document.getElementById('serialLog');
+      box.innerHTML += msg.replace(/</g, '&lt;') + '<br>';
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function flashHaptic(pulses = 1) {
+      const dot = document.getElementById('ledHaptic');
+      let count = 0;
+      const iv = setInterval(() => {
+        dot.classList.toggle('haptic-on');
+        count++;
+        if (count >= pulses * 2) {
+          clearInterval(iv);
+          dot.classList.remove('haptic-on');
+        }
+      }, 150);
+    }
+
+    function playTone(freq, ms) {
+      if (!audioEnabled) return;
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'square';
+      osc.frequency.value = freq;
+      gain.gain.value = 0.06;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      setTimeout(() => osc.stop(), ms);
+    }
+
+    function setSirenActive(active) {
+      if (active && !sirenInterval) {
+        sirenInterval = setInterval(() => {
+          sirenHigh = !sirenHigh;
+          playTone(sirenHigh ? 3600 : 2600, 160);
+          document.getElementById('ledHaptic').classList.toggle('haptic-on', sirenHigh);
+        }, 180);
+      } else if (!active && sirenInterval) {
+        clearInterval(sirenInterval);
+        sirenInterval = null;
+        document.getElementById('ledHaptic').classList.remove('haptic-on');
+      }
+    }
+
+    window.toggleAudio = () => {
+      audioEnabled = !audioEnabled;
+      document.getElementById('audioToggleBtn').innerText = audioEnabled ? '🔊 Siren Audio: ON' : '🔇 Siren Audio: OFF';
+    };
+
+    window.cycleBattery = () => {
+      batteryPercent -= 25;
+      if (batteryPercent < 25) batteryPercent = 100;
+      document.getElementById('led25').className  = 'led-dot ' + (batteryPercent >= 25 ? 'red-on' : '');
+      document.getElementById('led50').className  = 'led-dot ' + (batteryPercent >= 50 ? 'green-on' : '');
+      document.getElementById('led75').className  = 'led-dot ' + (batteryPercent >= 75 ? 'green-on' : '');
+      document.getElementById('led100').className = 'led-dot ' + (batteryPercent >= 100 ? 'green-on' : '');
+      document.getElementById('mBat').innerText = batteryPercent + '%';
+      document.getElementById('svgBat25').setAttribute('fill',  batteryPercent >= 25  ? '#ef4444' : '#3f3f46');
+      document.getElementById('svgBat50').setAttribute('fill',  batteryPercent >= 50  ? '#22c55e' : '#3f3f46');
+      document.getElementById('svgBat75').setAttribute('fill',  batteryPercent >= 75  ? '#22c55e' : '#3f3f46');
+      document.getElementById('svgBat100').setAttribute('fill', batteryPercent >= 100 ? '#22c55e' : '#3f3f46');
+      logSerial(`[BATTERY] Charge: ${batteryPercent}% (${batteryPercent / 25}/4 LEDs ON)`);
+    };
+
+    const hrSlider = document.getElementById('hrSlider');
+    const gyroSlider = document.getElementById('gyroSlider');
+
+    window.setHR = (v) => { hrSlider.value = v; updateDisplays(); };
+    window.setGyro = (v) => { gyroSlider.value = Math.round(v * 100); updateDisplays(); };
+
+    function updateDisplays() {
+      const bpm = parseInt(hrSlider.value, 10);
+      const gyro = (parseInt(gyroSlider.value, 10) / 100).toFixed(2);
+      document.getElementById('hrDisp').innerText = bpm + ' BPM';
+      document.getElementById('gyroDisp').innerText = gyro + ' rad/s';
+      document.getElementById('mHR').innerHTML = `${bpm} <small style="font-size:12px;">BPM</small>`;
+      document.getElementById('mGyro').innerHTML = `${gyro} <small style="font-size:12px;">rad/s</small>`;
+      // Rotate potentiometer needle (-135 deg to +135 deg)
+      const angle = (-135 + (bpm / 200) * 270) * Math.PI / 180;
+      const nx = 82 + Math.sin(angle) * 20;
+      const ny = 248 - Math.cos(angle) * 20;
+      const needle = document.getElementById('potNeedle');
+      if (needle) { needle.setAttribute('x2', nx.toFixed(1)); needle.setAttribute('y2', ny.toFixed(1)); }
+    }
+    hrSlider.addEventListener('input', updateDisplays);
+    gyroSlider.addEventListener('input', updateDisplays);
+
+    function dispatchAlert(alertType, bpm, isUrgent) {
+      logSerial(`<span style="color:#38bdf8;">[LoRa 865MHz TX] W-23,${alertType},${isUrgent ? 1 : 0},${bpm},${batteryPercent}%,11.258800,75.780400</span>`);
+      if (isUrgent) {
+        logSerial(`<span style="color:#f87171;">[GATEWAY 3-WAY DISPATCH ACTIVATED]</span>`);
+        logSerial(`  1. [SITE CABIN] Siren ON + Flashing Worker W-23 Pin`);
+        logSerial(`  2. [112 / AMBULANCE] GPS: https://maps.google.com/?q=11.258800,75.780400`);
+        logSerial(`  3. [FAMILY SMS] Sent to +919876543210`);
+        logSerial(`  4. [COMPANY HQ] Incident logged to safety cloud`);
+      }
+    }
+
+    window.pressSOS = () => {
+      if (sosStage === "SOS_IDLE" && currentAlert !== "AUTO_SOS_CARDIAC_IMMOBILE") {
+        sosStage = "SOS_PENDING";
+        sosPendingStart = Date.now();
+        lastSosBeep = Date.now();
+        currentAlert = "SOS_PENDING_5S";
+        logSerial(`<span style="color:#fbbf24;">[SOS PENDING] Sending SOS in 5s... Press SOS again to CANCEL!</span>`);
+        flashHaptic(1);
+        playTone(3200, 100);
+      } else if (sosStage === "SOS_PENDING") {
+        sosStage = "SOS_IDLE";
+        currentAlert = "NORMAL";
+        logSerial(`<span style="color:#34d399;">[SOS CANCELLED] Accidental press cancelled! Returning to NORMAL.</span>`);
+        flashHaptic(1);
+      } else {
+        sosStage = "SOS_IDLE";
+        combinedSosTriggered = false;
+        suddenShiftDetected = false;
+        currentAlert = "NORMAL";
+        setSirenActive(false);
+        logSerial(`<span style="color:#34d399;">[SOS RESET] Alarm silenced &amp; cleared. Returning to NORMAL.</span>`);
+      }
+      renderUI();
+    };
+
+    function renderUI() {
+      const banner = document.getElementById('statusBanner');
+      const sosBtn = document.getElementById('sosBtn');
+      const pin    = document.getElementById('mapPin');
+      const isEmerg = (currentAlert === "MANUAL_SOS" || currentAlert === "AUTO_SOS_CARDIAC_IMMOBILE");
+      const isHeatAlarm = (currentAlert === "HEAT_STROKE_HBP_ALARM");
+
+      if (currentAlert === "NORMAL") {
+        banner.className = "status-banner st-normal";
+        banner.innerText = "STATUS: NORMAL OPERATION — ALL WORKERS SAFE";
+        pin.setAttribute("fill", "#10b981");
+      } else if (currentAlert === "SOS_PENDING_5S") {
+        banner.className = "status-banner st-warn";
+        banner.innerText = "SOS PENDING: PRESS SOS AGAIN WITHIN 5s TO CANCEL!";
+        pin.setAttribute("fill", "#f59e0b");
+      } else if (isHeatAlarm) {
+        banner.className = "status-banner st-crit";
+        banner.innerText = "ALARM: HR > 150 BPM — HBP / HEAT STROKE SYMPTOM DETECTED!";
+        pin.setAttribute("fill", "#f59e0b");
+      } else {
+        banner.className = "status-banner st-crit";
+        banner.innerText = `CRITICAL EMERGENCY: ${currentAlert}!`;
+        pin.setAttribute("fill", "#ef4444");
+      }
+
+      if (sosStage === "SOS_PENDING") {
+        sosBtn.className = "sos-btn pending";
+        sosBtn.innerText = "✖ CLICK AGAIN TO CANCEL SOS";
+      } else if (isEmerg) {
+        sosBtn.className = "sos-btn";
+        sosBtn.innerText = "🔇 SILENCE SIREN & RESET";
+      } else {
+        sosBtn.className = "sos-btn";
+        sosBtn.innerText = "🚨 PRESS SOS BUTTON (GPIO 13)";
+      }
+
+      ['dCabin', 'd112', 'dFam', 'dHQ'].forEach(id => {
+        const el = document.getElementById(id);
+        el.className = isEmerg ? 'd-item active' : 'd-item';
+        document.getElementById(id + 'St').innerText = isEmerg ? 'DISPATCHED!' : 'STANDBY';
+      });
+
+      setSirenActive(isEmerg || isHeatAlarm);
+
+      // Animate Live Circuit Components & Wires
+      const wSOS = document.getElementById('wireSOS');
+      const wSiren = document.getElementById('wireSiren');
+      const wHaptic = document.getElementById('wireHaptic');
+      const svgHaptic = document.getElementById('svgHapticLED');
+      const svgSiren = document.getElementById('svgSirenBody');
+      if (wSOS) wSOS.setAttribute('stroke', (sosStage !== 'SOS_IDLE' || isEmerg) ? '#ef4444' : '#9333ea');
+      if (wSiren) wSiren.setAttribute('stroke', (isEmerg || isHeatAlarm) ? '#22d3ee' : '#0e7490');
+      if (wHaptic) wHaptic.setAttribute('stroke', (isEmerg || isHeatAlarm || sosStage === 'SOS_PENDING') ? '#facc15' : '#854d0e');
+      if (svgHaptic) svgHaptic.setAttribute('fill', (isEmerg || isHeatAlarm || sosStage === 'SOS_PENDING') ? '#ef4444' : '#450a0a');
+      if (svgSiren) svgSiren.setAttribute('stroke', (isEmerg || isHeatAlarm) ? '#22d3ee' : '#334155');
+    }
+
+    let simRunning = false;
+    let simTimer = null;
+    const hrHistory = [];
+    const gyroHistory = [];
+    const MAX_POINTS = 45;
+
+    function drawGraph() {
+      const canvas = document.getElementById('telemetryChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      // Grid & 150 BPM threshold line
+      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+      for (let y = 25; y < H; y += 25) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+      }
+      const threshY = H - (150 / 200) * (H - 16) - 8;
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = '#ef4444';
+      ctx.beginPath(); ctx.moveTo(0, threshY); ctx.lineTo(W, threshY); ctx.stroke();
+      ctx.restore();
+
+      if (hrHistory.length < 2) return;
+      const stepX = W / (MAX_POINTS - 1);
+
+      // Plot Heart Rate (0 - 200 BPM)
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      hrHistory.forEach((v, i) => {
+        const x = i * stepX;
+        const y = H - (v / 200) * (H - 16) - 8;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Plot Gyroscope (0 - 4.0 rad/s)
+      ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      gyroHistory.forEach((v, i) => {
+        const x = i * stepX;
+        const y = H - (Math.min(4.0, v) / 4.0) * (H - 16) - 8;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    window.startSim = () => {
+      if (simRunning) return;
+      simRunning = true;
+      lastSec = Date.now();
+      logSerial("<span style='color:#38bdf8;'>==================================================</span>");
+      logSerial("<span style='color:#38bdf8;'>   SURAKSHA Band V1 — ESP32 Firmware Initialized</span>");
+      logSerial("<span style='color:#38bdf8;'>==================================================</span>");
+      logSerial("[OK] MPU6050 initialized on I2C (GPIO 21/22).");
+      logSerial(`[OK] 4 Battery LEDs initialized (${batteryPercent}% / ${batteryPercent/25} dots).`);
+      flashHaptic(1);
+      simTimer = setInterval(runFirmwareTick, 100);
+    };
+
+    window.stopSim = () => {
+      if (!simRunning) return;
+      simRunning = false;
+      clearInterval(simTimer);
+      simTimer = null;
+      setSirenActive(false);
+      logSerial("<span style='color:#fbbf24;'>[SYSTEM STOPPED] ESP32 simulation paused by user.</span>");
+    };
+
+    window.resetConsole = () => {
+      document.getElementById('serialLog').innerHTML = '';
+      hrHistory.length = 0;
+      gyroHistory.length = 0;
+      drawGraph();
+      sosStage = "SOS_IDLE";
+      combinedSosTriggered = false;
+      suddenShiftDetected = false;
+      combinedStartTime = 0;
+      highHRStart = 0;
+      fatigueWarned = false;
+      currentAlert = "NORMAL";
+      setSirenActive(false);
+      renderUI();
+      logSerial("<span style='color:#94a3b8;'>[RESET] Console log, graph &amp; alert states cleared. Click 'Start Code' to run.</span>");
+    };
+
+    // Start paused or ready? Let's auto-start on load AND allow Stop/Start/Reset anytime!
+    let lastSec = Date.now();
+    function runFirmwareTick() {
+      const now  = Date.now();
+      const bpm  = parseInt(hrSlider.value, 10);
+      const gyro = parseInt(gyroSlider.value, 10) / 100;
+
+      // 1. SOS 5s Countdown
+      if (sosStage === "SOS_PENDING") {
+        const elapsed = now - sosPendingStart;
+        if (elapsed >= SOS_CANCEL_MS) {
+          sosStage = "SOS_SENT";
+          currentAlert = "MANUAL_SOS";
+          logSerial(`<span style="color:#f87171;">[SOS CRITICAL] 5s elapsed! High-Noise Speaker Siren &amp; Dispatch ACTIVE!</span>`);
+          dispatchAlert("MANUAL_SOS", bpm, true);
+        } else if (now - lastSosBeep >= 1000) {
+          lastSosBeep = now;
+          const left = Math.ceil((SOS_CANCEL_MS - elapsed) / 1000);
+          logSerial(`[SOS COUNTDOWN] ${left}s remaining... (Click SOS again to CANCEL)`);
+          playTone(3200, 80);
+          flashHaptic(1);
+        }
+      }
+
+      // 2. Combined Auto-SOS: Stopped/Slow Movement + Low/Abnormal HR for 5s
+      const noMovement = (gyro <= IMMOBILITY_GYRO_LIMIT);
+      const abnormalHR = (bpm <= NO_HEARTBEAT_BPM) || suddenShiftDetected;
+
+      if (noMovement && abnormalHR) {
+        if (combinedStartTime === 0) {
+          combinedStartTime = now;
+          logSerial(`[ALERT CHECK] Slow/No movement + low/abnormal HR. Waiting 5s...`);
+        } else if (now - combinedStartTime >= COMBINED_SOS_MS && !combinedSosTriggered) {
+          combinedSosTriggered = true;
+          currentAlert = "AUTO_SOS_CARDIAC_IMMOBILE";
+          logSerial(`<span style="color:#f87171;">[SOS CRITICAL] 5s of low/no HR + slow/no movement! Siren &amp; Auto-SOS Triggered!</span>`);
+          dispatchAlert("AUTO_SOS_CARDIAC_IMMOBILE", bpm, true);
+        }
+      } else {
+        if (combinedStartTime !== 0 && !combinedSosTriggered) {
+          logSerial(`[OK] Movement or normal HR resumed. Auto-SOS cancelled.`);
+        }
+        combinedStartTime = 0;
+        if (!noMovement) {
+          suddenShiftDetected = false;
+          if (combinedSosTriggered) {
+            combinedSosTriggered = false;
+            currentAlert = "NORMAL";
+            logSerial(`[OK] Recovery movement detected. Status reset to NORMAL.`);
+          }
+        }
+      }
+
+      // 3. Heat Stroke / HBP Symptom Alarm (HR > 150 BPM for 5s)
+      if (bpm > FATIGUE_HR_BPM) {
+        if (highHRStart === 0) highHRStart = now;
+        else if (now - highHRStart >= FATIGUE_MS && !fatigueWarned) {
+          fatigueWarned = true;
+          if (currentAlert === "NORMAL") currentAlert = "HEAT_STROKE_HBP_ALARM";
+          logSerial(`<span style="color:#f87171;">[ALARM - HEAT STROKE / HBP] HR &gt; 150 BPM! Triggering Alarm &amp; Hydration Alert.</span>`);
+          flashHaptic(3);
+          dispatchAlert("HEAT_STROKE_HBP_ALARM", bpm, true);
+        }
+      } else {
+        highHRStart = 0;
+        fatigueWarned = false;
+        if (currentAlert === "HEAT_STROKE_HBP_ALARM") currentAlert = "NORMAL";
+      }
+
+      // 4. 1-Second HR Delta, Graph & Telemetry Log
+      if (now - lastSec >= 1000) {
+        lastSec = now;
+        const delta = bpm - lastSampledBPM;
+        if (delta <= -HR_DROP_DELTA) {
+          suddenShiftDetected = true;
+          logSerial(`<span style="color:#fbbf24;">[CARDIAC] Sudden HR Drop (${lastSampledBPM} &rarr; ${bpm} BPM)!</span>`);
+        } else if (delta >= HR_SPIKE_DELTA) {
+          suddenShiftDetected = true;
+          logSerial(`<span style="color:#fbbf24;">[CARDIAC] Drastic HR Spike (${lastSampledBPM} &rarr; ${bpm} BPM)!</span>`);
+        }
+        lastSampledBPM = bpm;
+
+        hrHistory.push(bpm);
+        gyroHistory.push(gyro);
+        if (hrHistory.length > MAX_POINTS) hrHistory.shift();
+        if (gyroHistory.length > MAX_POINTS) gyroHistory.shift();
+        drawGraph();
+
+        logSerial(`[TELEMETRY] HR: ${bpm} BPM | Gyro: ${gyro.toFixed(2)} rad/s | Bat: ${batteryPercent}% (${batteryPercent/25}/4 LEDs) | Status: ${currentAlert}`);
+      }
+
+      renderUI();
+    }
+
+    logSerial("Ready. Click '▶ Start Code' above to initialize ESP32 firmware.");
+  </script>
+</body>
+</html>

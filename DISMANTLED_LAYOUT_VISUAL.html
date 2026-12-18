@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SURAKSHA Band V1 — Dismantled Internal Assembly Layout</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    body { background: #0b1120; color: #f8fafc; margin: 0; padding: 24px; display: flex; flex-direction: column; align-items: center; }
+    h1 { margin: 0 0 6px 0; font-size: 24px; color: #38bdf8; text-align: center; }
+    p.sub { color: #94a3b8; font-size: 14px; margin: 0 0 24px 0; text-align: center; }
+    
+    .container { max-width: 1000px; width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; }
+    .card h2 { font-size: 16px; margin: 0 0 16px 0; padding-bottom: 10px; border-bottom: 1px solid #334155; color: #f1f5f9; display: flex; justify-content: space-between; }
+    .badge { font-size: 11px; background: #0284c7; color: white; padding: 3px 8px; border-radius: 4px; font-weight: normal; }
+
+    /* Exploded Vertical Stack CSS */
+    .stack-wrapper { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 10px 0; position: relative; }
+    
+    .stack-layer {
+      width: 290px;
+      border-radius: 10px;
+      padding: 12px 16px;
+      position: relative;
+      border: 2px solid #475569;
+      box-shadow: 0 8px 16px rgba(0,0,0,0.4);
+      transition: transform 0.3s ease;
+    }
+    .stack-layer:hover { transform: scale(1.03); }
+
+    .layer-4 { background: #334155; border-color: #64748b; } /* Top Shell */
+    .layer-3 { background: #1e293b; border-color: #f59e0b; } /* Battery */
+    .layer-2 { background: #0f172a; border-color: #38bdf8; } /* PCB */
+    .layer-1 { background: #1e293b; border-color: #10b981; } /* Base */
+    .layer-0 { background: #27272a; border-color: #a1a1aa; border-style: dashed; } /* Strap */
+
+    .layer-tag { font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+    .tag-4 { color: #cbd5e1; }
+    .tag-3 { color: #fbbf24; }
+    .tag-2 { color: #38bdf8; }
+    .tag-1 { color: #34d399; }
+    .tag-0 { color: #d4d4d8; }
+
+    .layer-title { font-size: 14px; font-weight: bold; color: #ffffff; margin-bottom: 6px; }
+    .layer-desc { font-size: 12px; color: #94a3b8; line-height: 1.4; }
+
+    /* Part chips */
+    .parts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+    .part-chip { background: rgba(255,255,255,0.06); padding: 5px 8px; border-radius: 5px; font-size: 11px; font-family: monospace; border: 1px solid rgba(255,255,255,0.1); }
+
+    .sos-btn-mock {
+      background: #dc2626; color: white; border-radius: 4px; font-weight: bold;
+      width: 50px; text-align: center; padding: 4px; font-size: 10px; margin: 0 auto 6px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+    }
+    
+    .optic-window-mock {
+      background: #022c22; border: 1px solid #10b981; color: #34d399; border-radius: 20px;
+      width: 70px; text-align: center; padding: 4px; font-size: 10px; margin: 6px auto 0;
+    }
+
+    /* Assembly Sequence List */
+    .step-list { list-style: none; padding: 0; margin: 0; }
+    .step-item { display: flex; gap: 12px; margin-bottom: 14px; }
+    .step-num { 
+      background: #0284c7; color: white; width: 24px; height: 24px; border-radius: 50%; 
+      display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold; flex-shrink: 0; margin-top: 2px;
+    }
+    .step-text h4 { margin: 0 0 3px 0; font-size: 13px; color: #f1f5f9; }
+    .step-text p { margin: 0; font-size: 12px; color: #94a3b8; line-height: 1.4; }
+
+    .connector-line {
+      width: 2px; height: 12px; background: repeating-linear-gradient(to bottom, #64748b, #64748b 2px, transparent 2px, transparent 4px);
+    }
+
+    /* Mobile View Optimization (360 x 800 px) */
+    @media (max-width: 700px) {
+      body { padding: 12px; }
+      h1 { font-size: 19px; }
+      p.sub { font-size: 12px; margin-bottom: 14px; }
+      .container { grid-template-columns: 1fr; gap: 14px; }
+      .card { padding: 14px; }
+      .stack-layer { width: 100%; max-width: 300px; }
+    }
+  </style>
+</head>
+<body>
+  <div style="max-width:1000px; width:100%; display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; gap:10px; flex-wrap:wrap;">
+    <a href="SURAKSHA_3D_AR_Viewer.html" style="background:#0284c7; color:#ffffff; text-decoration:none; padding:8px 14px; border-radius:8px; font-size:13px; font-weight:600; border:1px solid #38bdf8;">
+      &larr; Return to 3D / AR Main Page
+    </a>
+    <a href="SURAKSHA_Live_System_Simulator.html" style="background:#065f46; color:#ecfdf5; text-decoration:none; padding:8px 14px; border-radius:8px; font-size:13px; font-weight:600; border:1px solid #10b981;">
+      ▶ Open Live System Simulator
+    </a>
+  </div>
+
+  <h1>SURAKSHA Band V1 — Dismantled Internal Layout</h1>
+  <p class="sub">3-Layer Removable Electronics Pod Architecture (44 mm &times; 30 mm &times; 11.5 mm)</p>
+
+  <div class="container">
+    
+    <!-- LEFT: Exploded Visual Stack -->
+    <div class="card">
+      <h2>Exploded Internal Assembly <span class="badge">Top to Bottom Stack</span></h2>
+      <div class="stack-wrapper">
+
+        <!-- LAYER 4: TOP COVER -->
+        <div class="stack-layer layer-4">
+          <div class="sos-btn-mock">SOS</div>
+          <div class="layer-tag tag-4">Layer 4: Top Protective Shell</div>
+          <div class="layer-title">ABS/TPU Splashproof Cover</div>
+          <div class="layer-desc">Houses recessed red tactile SOS button &amp; 2-pin magnetic charging contacts on the side wall.</div>
+          <div class="parts-grid">
+            <div class="part-chip">Recessed SOS Cap</div>
+            <div class="part-chip">2-Pin Pogo Contact</div>
+          </div>
+        </div>
+
+        <div class="connector-line"></div>
+
+        <!-- LAYER 3: BATTERY -->
+        <div class="stack-layer layer-3">
+          <div class="layer-tag tag-3">Layer 3: Power Deck</div>
+          <div class="layer-title">3.7V 400mAh Li-Po Cell</div>
+          <div class="layer-desc">Ultra-slim pouch cell (4.2 mm) with integrated PCM (Overcharge/Discharge protection) + Kapton insulation.</div>
+          <div class="parts-grid">
+            <div class="part-chip">3.7V Li-Po Cell</div>
+            <div class="part-chip">PCM Safety Board</div>
+          </div>
+        </div>
+
+        <div class="connector-line"></div>
+
+        <!-- LAYER 2: MAIN PCB -->
+        <div class="stack-layer layer-2">
+          <div class="layer-tag tag-2">Layer 2: Core Electronics Deck</div>
+          <div class="layer-title">ESP32-C3 Main Circuit Board</div>
+          <div class="layer-desc">Houses processing, fall sensing at center of mass, 865 MHz LoRa radio, and haptic motor.</div>
+          <div class="parts-grid">
+            <div class="part-chip">ESP32-C3 MCU</div>
+            <div class="part-chip">MPU6050 (Center)</div>
+            <div class="part-chip">SX1262 LoRa (865M)</div>
+            <div class="part-chip">10mm Coin Motor</div>
+          </div>
+        </div>
+
+        <div class="connector-line"></div>
+
+        <!-- LAYER 1: OPTICAL BASE -->
+        <div class="stack-layer layer-1">
+          <div class="layer-tag tag-1">Layer 1: Skin-Facing Baseplate</div>
+          <div class="layer-title">Optical PPG Sensor &amp; Window</div>
+          <div class="layer-desc">Curved base with 1mm raised boss ensuring firm skin contact. Clear scratchproof acrylic optical window.</div>
+          <div class="optic-window-mock">&#x25C9; Optical PPG</div>
+          <div class="parts-grid" style="margin-top:8px;">
+            <div class="part-chip">MAX30102 PPG</div>
+            <div class="part-chip">Epoxy Seal Ring</div>
+          </div>
+        </div>
+
+        <div class="connector-line"></div>
+
+        <!-- LAYER 0: STRAP -->
+        <div class="stack-layer layer-0">
+          <div class="layer-tag tag-0">Modular Exterior</div>
+          <div class="layer-title">Washable Woven Nylon Strap</div>
+          <div class="layer-desc">Soft, sweat-wicking loop with snap-in retention cradle. Pod pops out in 2 seconds for strap washing.</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- RIGHT: Mechanical Assembly Sequence -->
+    <div class="card">
+      <h2>Step-by-Step Internal Assembly Sequence <span class="badge">Production Steps</span></h2>
+      <ul class="step-list">
+        <li class="step-item">
+          <div class="step-num">1</div>
+          <div class="step-text">
+            <h4>Install Optical Window in Baseplate</h4>
+            <p>Fit the clear acrylic window into the 1mm raised skin-facing boss of the bottom plate. Seal with silicone O-ring to guarantee IP65 sweat/dust resistance.</p>
+          </div>
+        </li>
+        <li class="step-item">
+          <div class="step-num">2</div>
+          <div class="step-text">
+            <h4>Seat MAX30102 PPG Sensor</h4>
+            <p>Mount the optical sensor facedown directly over the clear window. Connect via miniature 4-pin FPC ribbon or direct soldered headers to the bottom of the main PCB.</p>
+          </div>
+        </li>
+        <li class="step-item">
+          <div class="step-num">3</div>
+          <div class="step-text">
+            <h4>Mount Core PCB &amp; Haptic Motor</h4>
+            <p>Snap the ESP32-C3 PCB into internal guide rails. Position the <strong>MPU6050 IMU at the exact geometric center</strong> of the pod. Adhere the coin vibration motor against the inner side wall for maximum wrist vibration transfer.</p>
+          </div>
+        </li>
+        <li class="step-item">
+          <div class="step-num">4</div>
+          <div class="step-text">
+            <h4>Lay Kapton Insulation &amp; Li-Po Battery</h4>
+            <p>Place a thin heat-resistant Kapton dielectric sheet over the PCB components. Place the flat 400mAh Li-Po battery on top and route power leads through the protective PCM circuit to the PCB pads.</p>
+          </div>
+        </li>
+        <li class="step-item">
+          <div class="step-num">5</div>
+          <div class="step-text">
+            <h4>Connect Magnetic Charging &amp; SOS Switch</h4>
+            <p>Solder the 2-pin magnetic pogo-pin dock leads to the battery charging circuit. Align the micro-tactile push button directly under the red silicone SOS button plunger in the top shell.</p>
+          </div>
+        </li>
+        <li class="step-item">
+          <div class="step-num">6</div>
+          <div class="step-text">
+            <h4>Ultrasonic / Screw Seal &amp; Strap Snap-In</h4>
+            <p>Fasten the top and bottom shells together using four recessed M1.4 corner screws (or ultrasonic plastic weld). Snap the completed 28g electronics pod into the woven nylon fabric strap cradle.</p>
+          </div>
+        </li>
+      </ul>
+    </div>
+
+  </div>
+
+</body>
+</html>
